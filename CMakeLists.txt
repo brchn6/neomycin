@@ -54,7 +54,33 @@ endif	()
 Set(CURSES_NEED_NCURSES TRUE)
 Set(CURSES_NEED_WIDE TRUE)
 find_package(Curses)
-include_directories(${CURSES_INCLUDE_DIR})
+
+# FindCurses is unreliable about the header, in two different ways, and the
+# failure only shows up on the platform you are not using:
+#   * CMake 4 dropped the singular CURSES_INCLUDE_DIR this used to read.
+#   * On macOS it finds libcurses but reports no include path at all, and on
+#     MSYS2 the wide headers live in include/ncursesw, so neither platform
+#     gets a -I from find_package alone. Linux never noticed, because
+#     ncurses.h is in /usr/include and needs no -I.
+# So look for the header directly and use whatever turns up.
+find_path(DNAMATRIX_CURSES_INCLUDE_DIR ncurses.h
+          PATH_SUFFIXES ncursesw ncurses)
+include_directories(${CURSES_INCLUDE_DIRS} ${CURSES_INCLUDE_DIR}
+                    ${DNAMATRIX_CURSES_INCLUDE_DIR})
+
+if     (NOT CURSES_LIBRARIES)
+	find_library(DNAMATRIX_CURSES_LIB NAMES ncursesw ncurses curses)
+	set(CURSES_LIBRARIES ${DNAMATRIX_CURSES_LIB})
+endif  ()
+
+if     (NOT CURSES_LIBRARIES)
+	message(FATAL_ERROR
+		"No curses library found. Install a wide-character ncurses: "
+		"libncursesw5-dev (Debian/Ubuntu), ncurses-devel (Fedora), "
+		"brew install ncurses (macOS), or "
+		"mingw-w64-ucrt-x86_64-ncurses (MSYS2).")
+endif  ()
+
 add_definitions(-DHAVE_NCURSES_H)
 
 include(CheckSymbolExists)

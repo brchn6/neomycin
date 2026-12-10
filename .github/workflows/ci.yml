@@ -1,0 +1,71 @@
+name: build
+
+# Does it actually build and run away from a Mac? Nothing here is taken on
+# faith: each job builds from scratch and then runs tools/smoke.py, which
+# checks output rather than exit status.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libncursesw5-dev
+      - name: Build
+        run: cmake -S . -B build && cmake --build build
+      - name: Wide ncurses is what got linked
+        # The Hebrew and the theme symbols go through addwstr; linked
+        # against narrow ncurses they would come out as mush, so this is
+        # worth failing over rather than discovering on screen.
+        run: |
+          ldd build/dnamatrix
+          ldd build/dnamatrix | grep -q 'libncursesw' \
+            || { echo "not linked against wide ncurses"; exit 1; }
+      - name: Smoke test
+        run: python3 tools/smoke.py ./build/dnamatrix examples/pBR322.gb
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: cmake -S . -B build && cmake --build build
+      - name: Smoke test
+        run: python3 tools/smoke.py ./build/dnamatrix examples/pBR322.gb
+      - name: Build the screen saver
+        run: cd saver && ./build.sh
+      - name: The generated Swift matches the C motif table
+        run: |
+          cd saver
+          python3 tools/gen_motifs.py
+          git diff --exit-code Sources/Motifs.swift Sources/Themes.swift \
+            || { echo "generated sources are stale; re-run gen_motifs.py"; exit 1; }
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ncurses
+            mingw-w64-ucrt-x86_64-python
+      - name: Build
+        run: cmake -S . -B build -G "MinGW Makefiles" && cmake --build build
+      - name: Smoke test
+        run: python tools/smoke.py ./build/dnamatrix.exe examples/pBR322.gb

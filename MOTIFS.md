@@ -41,12 +41,22 @@ Known specific caveats:
 | promoter | BBa_J23100 | 35 | iGEM Registry part page |
 | promoter | BBa_J23119 | 35 | iGEM Registry part page |
 | promoter | tac promoter | 29 | pKK223-3 / trc vector map |
+| promoter | BBa_J23101 | 35 | iGEM Registry part page |
+| promoter | BBa_J23106 | 35 | iGEM Registry part page |
+| promoter | sigma54 -24 element | 7 | sigma54 promoter consensus (textbook) |
+| promoter | lambda pR | 49 | phage lambda genome, GenBank |
 | operator | lac operator O1 | 21 | *lacZ* regulatory region, GenBank |
 | operator | tet operator tetO2 | 19 | Tn10 *tetR*/*tetA* operator region |
 | operator | CAP site (lac) | 16 | *lac* promoter CAP site, GenBank |
+| operator | tet operator tetO1 | 19 | Tn10 *tetR*/*tetA* operator region |
+| operator | lambda operator OR1 | 17 | phage lambda OR region, GenBank |
+| operator | lux box | 20 | *Vibrio fischeri* lux regulon literature |
 | RBS | Shine-Dalgarno core | 6 | 16S rRNA anti-SD pairing (textbook) |
 | RBS | RBS BBa_B0034 | 12 | iGEM Registry part page |
 | RBS | Kozak sequence | 10 | Kozak consensus (textbook) |
+| RBS | RBS BBa_B0030 | 15 | iGEM Registry part page |
+| RBS | RBS BBa_B0032 | 13 | iGEM Registry part page |
+| RBS | pET RBS (g10 leader) | 14 | pET series vector map |
 | CDS/RNA | avGFP 5′ end | 24 | *Aequorea victoria* GFP, GenBank |
 | CDS/RNA | EGFP/mCherry 5′ end | 21 | Clontech/Takara vector map |
 | CDS/RNA | mRFP1 5′ end | 21 | iGEM BBa_E1010 part page |
@@ -54,17 +64,23 @@ Known specific caveats:
 | CDS/RNA | sgRNA scaffold 5′ | 23 | SpCas9 sgRNA scaffold, published plasmid map |
 | CDS/RNA | hammerhead core | 24 | hammerhead ribozyme literature |
 | CDS/RNA | MS2 hairpin | 19 | MS2 coat protein binding site literature |
+| CDS/RNA | T7 RNAP 5′ end | 24 | phage T7 gene 1, GenBank |
 | tag | 6xHis tag | 18 | your own expression vector |
 | tag | FLAG tag | 24 | your own expression vector |
 | tag | Strep-tag II | 24 | IBA vector map |
 | tag | HA tag | 27 | your own expression vector |
 | tag | Myc tag | 30 | your own expression vector |
 | tag | TEV protease site | 21 | TEV protease vector map |
+| tag | thrombin site | 18 | pET-28 vector map |
+| tag | SpyTag | 39 | SpyTag/SpyCatcher literature |
+| tag | ssrA degradation tag | 33 | iGEM Registry part page / ssrA literature |
+| tag | (G4S) linker | 15 | representative codons — any flexible linker |
 | terminator | T7 terminator | 48 | pET series vector map |
 | terminator | T7Te terminator | 34 | iGEM Registry part page |
 | terminator | poly(A) signal | 6 | eukaryotic poly(A) consensus (textbook) |
 | recombinase | loxP | 34 | Cre/lox literature |
 | recombinase | FRT | 34 | Flp/FRT literature |
+| recombinase | rox (Dre) | 32 | Dre/rox literature |
 | origin | DnaA box (oriC) | 9 | *E. coli* oriC consensus |
 | origin | yeast ARS consensus | 11 | ARS consensus sequence literature |
 | marker | bla (AmpR) 5′ end | 30 | pUC19 GenBank record |
@@ -90,6 +106,37 @@ Known specific caveats:
 | restriction | BbsI | 6 | REBASE |
 | restriction | SapI | 7 | REBASE |
 | restriction | I-SceI | 18 | homing endonuclease literature |
+| restriction | SmaI | 6 | REBASE |
+| restriction | SacI | 6 | REBASE |
+| restriction | SacII | 6 | REBASE |
+| restriction | EcoRV | 6 | REBASE |
+| restriction | PvuII | 6 | REBASE |
+| restriction | NheI | 6 | REBASE |
+| restriction | SphI | 6 | REBASE |
+| restriction | MluI | 6 | REBASE |
+| restriction | ApaI | 6 | REBASE |
+| restriction | AatII | 6 | REBASE |
+| restriction | AvrII | 6 | REBASE |
+| restriction | AgeI | 6 | REBASE |
+| restriction | ClaI | 6 | REBASE |
+| restriction | AflII | 6 | REBASE |
+| restriction | BsrGI | 6 | REBASE |
+| restriction | NsiI | 6 | REBASE |
+| restriction | StuI | 6 | REBASE |
+| restriction | ScaI | 6 | REBASE |
+| restriction | DraI | 6 | REBASE |
+| restriction | SnaBI | 6 | REBASE |
+| restriction | NruI | 6 | REBASE |
+| restriction | BspEI | 6 | REBASE |
+| restriction | EagI | 6 | REBASE |
+| restriction | BstBI | 6 | REBASE |
+| restriction | BtgZI | 6 | REBASE |
+| restriction | AarI | 7 | REBASE |
+| restriction | AscI | 8 | REBASE |
+| restriction | PacI | 8 | REBASE |
+| restriction | FseI | 8 | REBASE |
+| restriction | PmeI | 8 | REBASE |
+| restriction | SbfI | 8 | REBASE |
 
 `./dnamatrix -i` prints the same list from the binary, in colour, with the sequences.
 

@@ -76,16 +76,27 @@ static const dna_motif dna_motifs[] = {
     { "BBa_J23100",           "TTGACGGCTAGCTCAGTCCTAGGTACAGTGCTAGC", CL_PROMOTER },
     { "BBa_J23119",           "TTGACAGCTAGCTCAGTCCTAGGTATAATGCTAGC", CL_PROMOTER },
     { "tac promoter",         "TTGACAATTAATCATCGGCTCGTATAATG",    CL_PROMOTER },
+    { "BBa_J23101",           "TTTACAGCTAGCTCAGTCCTAGGTATTATGCTAGC", CL_PROMOTER },
+    { "BBa_J23106",           "TTTACGGCTAGCTCAGTCCTAGGTATAGTGCTAGC", CL_PROMOTER },
+    { "sigma54 -24 element",  "TGGCACG",                          CL_PROMOTER },
+    { "lambda pR",
+      "TAACACCGTGCGTGTTGACTATTTTACCTCTGGCGGTGATAATGGTTGC",         CL_PROMOTER },
 
     /* --- operators ------------------------------------------------ */
     { "lac operator O1",      "AATTGTGAGCGGATAACAATT",            CL_OPERATOR },
     { "tet operator tetO2",   "TCCCTATCAGTGATAGAGA",              CL_OPERATOR },
     { "CAP site (lac)",       "TGTGAGTTAGCTCACT",                 CL_OPERATOR },
+    { "tet operator tetO1",   "ACTCTATCATTGATAGAGT",              CL_OPERATOR },
+    { "lambda operator OR1",  "TATCACCGCCAGTGGTA",                CL_OPERATOR },
+    { "lux box",              "ACCTGTAGGATCGTACAGGT",             CL_OPERATOR },
 
     /* --- translation initiation ----------------------------------- */
     { "Shine-Dalgarno core",  "AGGAGG",                           CL_RBS },
     { "RBS BBa_B0034",        "AAAGAGGAGAAA",                     CL_RBS },
     { "Kozak sequence",       "GCCACCATGG",                       CL_RBS },
+    { "RBS BBa_B0030",        "ATTAAAGAGGAGAAA",                  CL_RBS },
+    { "RBS BBa_B0032",        "TCACACAGGAAAG",                    CL_RBS },
+    { "pET RBS (g10 leader)", "AAGGAGATATACAT",                   CL_RBS },
 
     /* --- coding / RNA parts --------------------------------------- */
     { "avGFP 5' end",         "ATGAGTAAAGGAGAAGAACTTTTC",         CL_CDS },
@@ -95,6 +106,7 @@ static const dna_motif dna_motifs[] = {
     { "sgRNA scaffold 5'",    "GTTTTAGAGCTAGAAATAGCAAG",          CL_CDS },
     { "hammerhead core",      "CTGATGAGTCCGTGAGGACGAAAC",         CL_CDS },
     { "MS2 hairpin",          "ACATGAGGATTACCCATGT",              CL_CDS },
+    { "T7 RNAP 5' end",       "ATGAACACGATTAACATCGCTAAG",         CL_CDS },
 
     /* --- peptide tags and cleavage sites -------------------------- */
     { "6xHis tag",            "CACCACCACCACCACCAC",               CL_TAG },
@@ -103,6 +115,10 @@ static const dna_motif dna_motifs[] = {
     { "HA tag",               "TACCCATACGATGTTCCAGATTACGCT",      CL_TAG },
     { "Myc tag",              "GAACAAAAACTCATCTCAGAAGAGGATCTG",   CL_TAG },
     { "TEV protease site",    "GAAAACCTGTATTTTCAGGGC",            CL_TAG },
+    { "thrombin site",        "CTGGTGCCGCGCGGCAGC",               CL_TAG },
+    { "SpyTag",               "GCTCACATCGTTATGGTTGACGCTTACAAACCGACCAAG", CL_TAG },
+    { "ssrA degradation tag", "GCAGCAAACGACGAAAACTACGCTTTAGCAGCT", CL_TAG },
+    { "(G4S) linker",         "GGTGGCGGTGGCTCT",                  CL_TAG },
 
     /* --- terminators ---------------------------------------------- */
     { "T7 terminator",
@@ -113,6 +129,7 @@ static const dna_motif dna_motifs[] = {
     /* --- recombinase sites ---------------------------------------- */
     { "loxP",                 "ATAACTTCGTATAATGTATGCTATACGAAGTTAT", CL_RECOMB },
     { "FRT",                  "GAAGTTCCTATTCTCTAGAAAGTATAGGAACTTC", CL_RECOMB },
+    { "rox (Dre)",            "TAACTTTAAATAATGCCAATTATTTAAAGTTA", CL_RECOMB },
 
     /* --- replication ---------------------------------------------- */
     { "DnaA box (oriC)",      "TTATCCACA",                        CL_ORI },
@@ -143,7 +160,38 @@ static const dna_motif dna_motifs[] = {
     { "BsmBI",                "CGTCTC",                           CL_RE },
     { "BbsI",                 "GAAGAC",                           CL_RE },
     { "SapI",                 "GCTCTTC",                          CL_RE },
-    { "I-SceI",               "TAGGGATAACAGGGTAAT",               CL_RE }
+    { "I-SceI",               "TAGGGATAACAGGGTAAT",               CL_RE },
+    { "SmaI",                 "CCCGGG",                           CL_RE },
+    { "SacI",                 "GAGCTC",                           CL_RE },
+    { "SacII",                "CCGCGG",                           CL_RE },
+    { "EcoRV",                "GATATC",                           CL_RE },
+    { "PvuII",                "CAGCTG",                           CL_RE },
+    { "NheI",                 "GCTAGC",                           CL_RE },
+    { "SphI",                 "GCATGC",                           CL_RE },
+    { "MluI",                 "ACGCGT",                           CL_RE },
+    { "ApaI",                 "GGGCCC",                           CL_RE },
+    { "AatII",                "GACGTC",                           CL_RE },
+    { "AvrII",                "CCTAGG",                           CL_RE },
+    { "AgeI",                 "ACCGGT",                           CL_RE },
+    { "ClaI",                 "ATCGAT",                           CL_RE },
+    { "AflII",                "CTTAAG",                           CL_RE },
+    { "BsrGI",                "TGTACA",                           CL_RE },
+    { "NsiI",                 "ATGCAT",                           CL_RE },
+    { "StuI",                 "AGGCCT",                           CL_RE },
+    { "ScaI",                 "AGTACT",                           CL_RE },
+    { "DraI",                 "TTTAAA",                           CL_RE },
+    { "SnaBI",                "TACGTA",                           CL_RE },
+    { "NruI",                 "TCGCGA",                           CL_RE },
+    { "BspEI",                "TCCGGA",                           CL_RE },
+    { "EagI",                 "CGGCCG",                           CL_RE },
+    { "BstBI",                "TTCGAA",                           CL_RE },
+    { "BtgZI",                "GCGATG",                           CL_RE },
+    { "AarI",                 "CACCTGC",                          CL_RE },
+    { "AscI",                 "GGCGCGCC",                         CL_RE },
+    { "PacI",                 "TTAATTAA",                         CL_RE },
+    { "FseI",                 "GGCCGGCC",                         CL_RE },
+    { "PmeI",                 "GTTTAAAC",                         CL_RE },
+    { "SbfI",                 "CCTGCAGG",                         CL_RE }
 };
 
 #define DNA_MOTIF_N ((int)(sizeof(dna_motifs) / sizeof(dna_motifs[0])))

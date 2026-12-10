@@ -91,7 +91,7 @@ in-place rain, where nothing moves and a motif sits still until the tail eats it
 
 ## ⚠ About the sequences
 
-The 58 motifs were written from a language model's memory and are **not verified** against
+The 105 motifs were written from a language model's memory and are **not verified** against
 any sequence database, vector map or publication. That is fine for a screen saver and is
 not fine for a cloning design. [MOTIFS.md](MOTIFS.md) lists every entry with the source it
 should be checked against, and flags the weakest ones. Do not copy a sequence out of here

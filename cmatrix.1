@@ -68,9 +68,31 @@ Add a message in the center of cmatrix
 .TP
 .I "\-t tty"
 Set tty to use
+.SS DNA OPTIONS
+.TP
+.I -N
+Plain cmatrix mode: random glyphs, no DNA bases and no motif detection
+.TP
+.I -d percent
+Chance that a falling strand carries a known motif, 0 to 100 (default 35); 0 leaves plain DNA rain
+.TP
+.I -D count
+Most motifs allowed on screen at once (default 3); 0 removes the limit
+.TP
+.I -X
+Highlight motifs but draw no callout labels
+.TP
+.I -i
+Print the motif table, with colours and sequences, and exit
 .SS KEYSTROKES
 The following keystrokes are available during execution (unavailable in
 \-s mode)
+.TP
+.I +, -
+Raise or lower the motif percentage by 5 (same scale as \-d)
+.TP
+.I ], [
+Raise or lower the number of motifs allowed on screen at once (same as \-D)
 .TP
 .I "a"
 Toggle asynchronous scroll

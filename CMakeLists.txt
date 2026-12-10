@@ -1,9 +1,9 @@
 # CMake build system for CMatrix
 
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.10)
 
-project(CMatrix LANGUAGES C)
-set(VERSION "2.0")
+project(DNAMatrix LANGUAGES C)
+set(VERSION "2.0-dna1")
 
 include(GNUInstallDirs)
 
@@ -64,11 +64,11 @@ if (HAVE_USE_DEFAULT_COLORS)
     add_definitions(-DHAVE_USE_DEFAULT_COLORS)
 endif()
 
-add_executable(cmatrix cmatrix.c)
+add_executable(dnamatrix cmatrix.c)
 
-target_link_libraries(cmatrix ${CURSES_LIBRARIES})
+target_link_libraries(dnamatrix ${CURSES_LIBRARIES})
 
-install(TARGETS cmatrix DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS dnamatrix DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES cmatrix.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
 
 if     (UNIX)

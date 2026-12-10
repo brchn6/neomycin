@@ -4,6 +4,9 @@
     Copyright (C) 1999-2017 Chris Allegretta
     Copyright (C) 2017-Present Abishek V Ashok
 
+    dnamatrix modifications (DNA rain, synbio motif detection, callouts):
+    Copyright (C) 2026 Michael Sedbon
+
     This file is part of cmatrix.
 
     cmatrix is free software: you can redistribute it and/or modify
@@ -75,20 +78,213 @@
 #define TIOCSTI 0x5412
 #endif
 
+#include "dna_motifs.h"
+
 /* Matrix typedef */
 typedef struct cmatrix {
     int val;
     bool is_head;
+    short motif;  /* index into dna_motifs[], -1 if plain noise */
+    short mpos;   /* position of this base within that motif     */
 } cmatrix;
 
 /* Global variables */
 int console = 0;
+int oldstyle = 1;   /* cells really shift down: the default here */
 int xwindow = 0;
 int lock = 0;
 cmatrix **matrix = (cmatrix **) NULL;
 int *length = NULL;  /* Length of cols in each line */
 int *spaces = NULL;  /* Spaces left to fill */
 int *updates = NULL; /* What does this do again? */
+
+/* --- dnamatrix state ---------------------------------------------- */
+int dna_mode = 1;       /* rain uses A/C/G/T                         */
+int motifs_on = 1;      /* inject + highlight known motifs           */
+int labels_on = 1;      /* draw the callout box next to a hit         */
+int motif_rate = 35;    /* % chance a new strand carries a motif      */
+int motif_max = 3;      /* most motifs on screen at once, 0 = no cap  */
+int callouts_prev = 0;  /* complete motifs found in the last frame    */
+int *mq_id = NULL;      /* motif queued for this column, -1 = none    */
+int *mq_pos = NULL;     /* next base of that motif to emit            */
+int *hl = NULL;         /* per-column: motif highlighted on this row  */
+int motif_len[DNA_MOTIF_N];
+int hl_pair[DNA_CLASS_N];
+
+/* One callout to draw after the rain, so nothing paints over it */
+typedef struct {
+    int m;        /* motif index   */
+    int srow;     /* first screen row of the run */
+    int erow;     /* last screen row             */
+    int col;      /* column the run sits in      */
+    int clip_top; /* sequence continues above the screen */
+    int clip_bot; /* sequence continues below the screen */
+} dna_callout;
+
+dna_callout *callouts = NULL;
+int callout_n = 0;
+
+/* Cells a callout painted last frame. The rain only ever repaints even
+   columns, so without this a label would leave ghosts behind. */
+char *label_dirty = NULL;
+/* Cells already claimed by a callout in the frame being built, so two
+   callouts can never saw through each other. */
+char *label_busy = NULL;
+
+static int cells_busy(int r1, int r2, int c1, int c2) {
+    int r, c;
+    if (r1 < 0 || c1 < 0 || r2 > LINES - 1 || c2 > COLS - 2) {
+        return 1;   /* off screen, or in the last column where a write
+                       would trip the terminal's auto-margin */
+    }
+    for (r = r1; r <= r2; r++) {
+        for (c = c1; c <= c2; c++) {
+            if (label_busy[r * COLS + c]) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static void cells_claim(int r1, int r2, int c1, int c2) {
+    int r, c;
+    for (r = r1; r <= r2 && r < LINES; r++) {
+        for (c = c1; c <= c2 && c < COLS; c++) {
+            if (r >= 0 && c >= 0) {
+                label_busy[r * COLS + c] = 1;
+            }
+        }
+    }
+}
+
+static void mark_dirty(int row, int col, int w) {
+    int c;
+    for (c = col; c < col + w && c < COLS; c++) {
+        if (row >= 0 && row < LINES && c >= 0) {
+            label_dirty[row * COLS + c] = 1;
+        }
+    }
+}
+
+/* Draw a UTF-8 string and remember the cells it touched. w is its width
+   in screen columns (not bytes). */
+static void label_addstr(int row, int col, const char *s, int w) {
+    move(row, col);
+    addstr(s);
+    mark_dirty(row, col, w);
+}
+
+static void wipe_labels(void) {
+    int r, c;
+    for (r = 0; r < LINES; r++) {
+        for (c = 0; c < COLS; c++) {
+            if (label_dirty[r * COLS + c]) {
+                label_dirty[r * COLS + c] = 0;
+                move(r, c);
+                addch(' ');
+            }
+        }
+    }
+}
+
+static int rand_base(void) {
+    static const char bases[4] = {'A', 'C', 'G', 'T'};
+    return bases[rand() % 4];
+}
+
+/* Write the next character of column j into cell c. Keeps the motif
+   tags in step so a queued motif comes out as one contiguous run. */
+static void fill_cell(cmatrix *c, int j, int randnum, int randmin) {
+    if (motifs_on && mq_id != NULL && mq_id[j] >= 0) {
+        int m = mq_id[j];
+        /* Old-style scrolling shifts every cell down one row per tick, so
+           the base emitted first ends up deepest. Emit the motif back to
+           front there, and it still reads 5' -> 3' down the screen. */
+        int p = oldstyle ? motif_len[m] - 1 - mq_pos[j] : mq_pos[j];
+        c->val = (unsigned char) dna_motifs[m].seq[p];
+        c->motif = (short) m;
+        c->mpos = (short) p;
+        if (++mq_pos[j] >= motif_len[m]) {
+            mq_id[j] = -1;
+        }
+        return;
+    }
+    c->motif = -1;
+    c->mpos = 0;
+    c->val = dna_mode ? rand_base() : (int) rand() % randnum + randmin;
+}
+
+static void clear_cell(cmatrix *c, int val) {
+    c->val = val;
+    c->motif = -1;
+    c->mpos = 0;
+}
+
+/* Called when a column starts a fresh stream: maybe arm a motif.
+   May lengthen the stream so the whole motif can be on screen at once. */
+static void maybe_queue_motif(int j) {
+    int tries, m, c, k, n, maxlen, inflight = 0;
+
+    if (!motifs_on || !dna_mode || motif_rate <= 0) {
+        return;
+    }
+    mq_id[j] = -1;  /* a strand that restarts abandons any leftover motif */
+
+    /* Hold the number of motifs on screen at once down to motif_max:
+       the ones still falling plus the complete ones the last frame found. */
+    if (motif_max > 0) {
+        for (k = 0; k <= COLS - 1; k++) {
+            if (mq_id[k] >= 0) {
+                inflight++;
+            }
+        }
+        if (inflight + callouts_prev >= motif_max) {
+            return;
+        }
+    }
+
+    if ((int) (rand() % 100) >= motif_rate) {
+        return;
+    }
+
+    maxlen = LINES - 4;
+    if (maxlen < 6) {
+        return;
+    }
+
+    /* Pick a class first, then a motif inside it, so the twenty
+       restriction sites do not drown out the three RBSs. A motif only
+       counts as "on screen" when all of it is visible, so it has to fit. */
+    for (tries = 0; tries < 24; tries++) {
+        c = (int) rand() % DNA_CLASS_N;
+        n = 0;
+        for (k = 0; k < DNA_MOTIF_N; k++) {
+            if (dna_motifs[k].cls == c && motif_len[k] <= maxlen) {
+                n++;
+            }
+        }
+        if (n == 0) {
+            continue;   /* nothing in this class fits this terminal */
+        }
+        n = (int) rand() % n;
+        for (k = 0, m = -1; k < DNA_MOTIF_N; k++) {
+            if (dna_motifs[k].cls == c && motif_len[k] <= maxlen && n-- == 0) {
+                m = k;
+                break;
+            }
+        }
+        if (m < 0) {
+            continue;
+        }
+        mq_id[j] = m;
+        mq_pos[j] = 0;
+        if (length[j] < motif_len[m] + 2) {
+            length[j] = motif_len[m] + 2;
+        }
+        return;
+    }
+}
 #ifndef _WIN32
 volatile sig_atomic_t signal_status = 0; /* Indicates a caught signal */
 #endif
@@ -147,7 +343,15 @@ void c_die(char *msg, ...) {
 }
 
 void usage(void) {
-    printf(" Usage: cmatrix -[abBcfhlsmVxk] [-u delay] [-C color] [-t tty] [-M message]\n");
+    printf(" Usage: dnamatrix -[abBcfhlsmVxkNXi] [-u delay] [-d percent] [-D count] [-C color] [-t tty] [-M message]\n");
+    printf("\n DNA options:\n");
+    printf(" -N: Plain cmatrix mode: random glyphs, no DNA and no motifs\n");
+    printf(" -d percent (0 - 100, default 35): Chance that a falling strand carries a known motif (0 = never)\n");
+    printf(" -D count (default 3): Most motifs allowed on screen at once (0 = no limit)\n");
+    printf(" -X: Highlight motifs but draw no callout labels\n");
+    printf(" -P: In-place rain (cmatrix's own default): characters never move, so motifs sit still\n");
+    printf(" -i: List the motif table with colours and exit\n");
+    printf("\n cmatrix options:\n");
     printf(" -a: Asynchronous scroll\n");
     printf(" -b: Bold characters on\n");
     printf(" -B: All bold characters (overrides -b)\n");
@@ -155,14 +359,14 @@ void usage(void) {
     printf(" -f: Force the linux $TERM type to be on\n");
     printf(" -l: Linux mode (uses matrix console font)\n");
     printf(" -L: Lock mode (can be closed from another terminal)\n");
-    printf(" -o: Use old-style scrolling\n");
+    printf(" -o: Scrolling rain (now the default, kept for compatibility)\n");
     printf(" -h: Print usage and exit\n");
     printf(" -n: No bold characters (overrides -b and -B, default)\n");
     printf(" -s: \"Screensaver\" mode, exits on first keystroke\n");
     printf(" -x: X window mode, use if your xterm is using mtx.pcf\n");
     printf(" -V: Print version information and exit\n");
     printf(" -M [message]: Prints your message in the center of the screen. Overrides -L's default message.\n");
-    printf(" -u delay (0 - 10, default 4): Screen update delay\n");
+    printf(" -u delay (0 - 10, default 7): Screen update delay, higher is slower\n");
     printf(" -C [color]: Use this color for matrix (default green)\n");
     printf(" -r: rainbow mode\n");
     printf(" -m: lambda mode\n");
@@ -171,10 +375,30 @@ void usage(void) {
 }
 
 void version(void) {
-    printf(" CMatrix version %s (compiled %s, %s)\n",
+    printf(" dnamatrix (CMatrix version %s, compiled %s, %s)\n",
         VERSION, __TIME__, __DATE__);
-    printf("Email: abishekvashok@gmail.com\n");
+    printf(" Fork of cmatrix by Chris Allegretta / Abishek V Ashok\n");
     printf("Web: https://github.com/abishekvashok/cmatrix\n");
+}
+
+/* -i: print the motif table, grouped by class, with ANSI colours */
+void list_motifs(void) {
+    int c, k;
+
+    printf(" dnamatrix motif table (%d motifs, %d classes)\n", DNA_MOTIF_N, DNA_CLASS_N);
+    printf(" Sequences are unverified — see MOTIFS.md before reusing them.\n");
+    for (c = 0; c < DNA_CLASS_N; c++) {
+        printf("\n \033[1;38;5;%dm%s\033[0m\n", dna_palette[c].fg256, dna_palette[c].label);
+        for (k = 0; k < DNA_MOTIF_N; k++) {
+            if (dna_motifs[k].cls != c) {
+                continue;
+            }
+            printf("   \033[38;5;%dm%-22s %3d bp  %s\033[0m\n",
+                   dna_palette[c].fg256, dna_motifs[k].name,
+                   (int) strlen(dna_motifs[k].seq), dna_motifs[k].seq);
+        }
+    }
+    printf("\n");
 }
 
 
@@ -219,11 +443,50 @@ void var_init() {
     }
     updates = nmalloc(COLS * sizeof(int));
 
+    if (mq_id != NULL) {
+        free(mq_id);
+    }
+    mq_id = nmalloc(COLS * sizeof(int));
+
+    if (mq_pos != NULL) {
+        free(mq_pos);
+    }
+    mq_pos = nmalloc(COLS * sizeof(int));
+
+    if (hl != NULL) {
+        free(hl);
+    }
+    hl = nmalloc((LINES + 2) * sizeof(int));
+
+    if (callouts != NULL) {
+        free(callouts);
+    }
+    callouts = nmalloc((COLS + 2) * sizeof(dna_callout));
+
+    if (label_dirty != NULL) {
+        free(label_dirty);
+    }
+    label_dirty = nmalloc((LINES + 2) * (COLS + 2) * sizeof(char));
+    memset(label_dirty, 0, (LINES + 2) * (COLS + 2) * sizeof(char));
+
+    if (label_busy != NULL) {
+        free(label_busy);
+    }
+    label_busy = nmalloc((LINES + 2) * (COLS + 2) * sizeof(char));
+    memset(label_busy, 0, (LINES + 2) * (COLS + 2) * sizeof(char));
+
     /* Make the matrix */
     for (i = 0; i <= LINES; i++) {
         for (j = 0; j <= COLS - 1; j += 2) {
             matrix[i][j].val = -1;
+            matrix[i][j].motif = -1;
+            matrix[i][j].mpos = 0;
         }
+    }
+
+    for (j = 0; j <= COLS - 1; j++) {
+        mq_id[j] = -1;
+        mq_pos[j] = 0;
     }
 
     for (j = 0; j <= COLS - 1; j += 2) {
@@ -319,9 +582,8 @@ int main(int argc, char *argv[]) {
     int bold = 0;
     int force = 0;
     int firstcoldone = 0;
-    int oldstyle = 0;
     int random = 0;
-    int update = 4;
+    int update = 7;
     int highnum = 0;
     int mcolor = COLOR_GREEN;
     int rainbow = 0;
@@ -339,8 +601,33 @@ int main(int argc, char *argv[]) {
 
     /* Many thanks to morph- (morph@jmss.com) for this getopt patch */
     opterr = 0;
-    while ((optchr = getopt(argc, argv, "abBcfhlLnrosmxkVM:u:C:t:")) != EOF) {
+    while ((optchr = getopt(argc, argv, "abBcfhlLnroPsmxkVNXiM:u:d:D:C:t:")) != EOF) {
         switch (optchr) {
+        case 'N':
+            dna_mode = 0;
+            motifs_on = 0;
+            break;
+        case 'X':
+            labels_on = 0;
+            break;
+        case 'd':
+            motif_rate = atoi(optarg);
+            if (motif_rate < 0) {
+                motif_rate = 0;
+            }
+            if (motif_rate > 100) {
+                motif_rate = 100;
+            }
+            break;
+        case 'D':
+            motif_max = atoi(optarg);
+            if (motif_max < 0) {
+                motif_max = 0;
+            }
+            break;
+        case 'i':
+            list_motifs();
+            exit(0);
         case 's':
             screensaver = 1;
             break;
@@ -380,6 +667,8 @@ int main(int argc, char *argv[]) {
             break;
         case 'c':
             classic = 1;
+            dna_mode = 0;   /* kana and DNA bases are mutually exclusive */
+            motifs_on = 0;
             break;
         case 'f':
             force = 1;
@@ -405,7 +694,10 @@ int main(int argc, char *argv[]) {
             usage();
             exit(0);
         case 'o':
-            oldstyle = 1;
+            oldstyle = 1;   /* already the default; kept for compatibility */
+            break;
+        case 'P':
+            oldstyle = 0;   /* cmatrix's in-place rain: nothing moves */
             break;
         case 'u':
             update = atoi(optarg);
@@ -519,6 +811,43 @@ if (console) {
             init_pair(COLOR_BLUE, COLOR_BLUE, COLOR_BLACK);
             init_pair(COLOR_YELLOW, COLOR_YELLOW, COLOR_BLACK);
         }
+
+        /* dnamatrix: one pair per motif class, from pair 20 up so we
+           never tread on the pairs cmatrix indexes by COLOR_*. */
+        dna_palette[CL_PROMOTER].fg8   = COLOR_YELLOW;
+        dna_palette[CL_OPERATOR].fg8   = COLOR_MAGENTA;
+        dna_palette[CL_RBS].fg8        = COLOR_YELLOW;
+        dna_palette[CL_CDS].fg8        = COLOR_CYAN;
+        dna_palette[CL_TAG].fg8        = COLOR_MAGENTA;
+        dna_palette[CL_TERMINATOR].fg8 = COLOR_RED;
+        dna_palette[CL_RECOMB].fg8     = COLOR_MAGENTA;
+        dna_palette[CL_ORI].fg8        = COLOR_BLUE;
+        dna_palette[CL_MARKER].fg8     = COLOR_BLUE;
+        dna_palette[CL_RE].fg8         = COLOR_WHITE;
+
+        for (i = 0; i < DNA_CLASS_N; i++) {
+            int pair = 20 + i;
+            int fg = (COLORS >= 256) ? dna_palette[i].fg256 : dna_palette[i].fg8;
+            hl_pair[i] = pair;
+            if (pair >= COLOR_PAIRS) {
+                hl_pair[i] = COLOR_WHITE;   /* no room: degrade, don't crash */
+                continue;
+            }
+            if (init_pair(pair, fg, -1) == ERR) {
+                init_pair(pair, fg, COLOR_BLACK);
+            }
+        }
+    } else {
+        motifs_on = 0;  /* no colours, no point pretending */
+    }
+
+    for (i = 0; i < DNA_MOTIF_N; i++) {
+        motif_len[i] = (int) strlen(dna_motifs[i].seq);
+    }
+
+    if (console || xwindow) {
+        dna_mode = 0;   /* those modes remap the glyphs out from under us */
+        motifs_on = 0;
     }
 
     /* Set up values for random number generation */
@@ -649,6 +978,28 @@ if (console) {
                     mcolor = COLOR_WHITE;
                     rainbow = 0;
                     break;
+                case '+':
+                case '=':
+                    motif_rate += 5;
+                    if (motif_rate > 100) {
+                        motif_rate = 100;
+                    }
+                    break;
+                case '-':
+                case '_':
+                    motif_rate -= 5;
+                    if (motif_rate < 0) {
+                        motif_rate = 0;
+                    }
+                    break;
+                case ']':
+                    motif_max++;
+                    break;
+                case '[':
+                    if (motif_max > 0) {
+                        motif_max--;
+                    }
+                    break;
                 case 'p':
                 case 'P':
                     pause = (pause == 0)?1:0;
@@ -657,22 +1008,28 @@ if (console) {
                 }
             }
         }
+        callout_n = 0;
+        if (motifs_on && labels_on) {
+            wipe_labels();
+            memset(label_busy, 0, (LINES + 2) * (COLS + 2) * sizeof(char));
+        }
+
         for (j = 0; j <= COLS - 1; j += 2) {
             if ((count > updates[j] || asynch == 0) && pause == 0) {
 
                 /* I don't like old-style scrolling, yuck */
                 if (oldstyle) {
                     for (i = LINES - 1; i >= 1; i--) {
-                        matrix[i][j].val = matrix[i - 1][j].val;
+                        matrix[i][j] = matrix[i - 1][j];
                     }
                     random = (int) rand() % (randnum + 8) + randmin;
 
                     if (matrix[1][j].val == 0) {
-                        matrix[0][j].val = 1;
+                        clear_cell(&matrix[0][j], 1);
                     } else if (matrix[1][j].val == ' '
                              || matrix[1][j].val == -1) {
                         if (spaces[j] > 0) {
-                            matrix[0][j].val = ' ';
+                            clear_cell(&matrix[0][j], ' ');
                             spaces[j]--;
                         } else {
 
@@ -680,16 +1037,19 @@ if (console) {
                                of chars has a white 'head' on it. */
 
                             if (((int) rand() % 3) == 1) {
-                                matrix[0][j].val = 0;
+                                clear_cell(&matrix[0][j], 0);
                             } else {
-                                matrix[0][j].val = (int) rand() % randnum + randmin;
+                                maybe_queue_motif(j);
+                                fill_cell(&matrix[0][j], j, randnum, randmin);
                             }
                             spaces[j] = (int) rand() % LINES + 1;
                         }
-                    } else if (random > highnum && matrix[1][j].val != 1) {
-                        matrix[0][j].val = ' ';
+                    } else if (random > highnum && matrix[1][j].val != 1
+                               && mq_id[j] < 0) {
+                        clear_cell(&matrix[0][j], ' ');
+                        mq_id[j] = -1;  /* strand ended mid-motif */
                     } else {
-                        matrix[0][j].val = (int) rand() % randnum + randmin;
+                        fill_cell(&matrix[0][j], j, randnum, randmin);
                     }
 
                 } else { /* New style scrolling (default) */
@@ -699,7 +1059,11 @@ if (console) {
                     } else if (matrix[0][j].val == -1
                         && matrix[1][j].val == ' ') {
                         length[j] = (int) rand() % (LINES - 3) + 3;
-                        matrix[0][j].val = (int) rand() % randnum + randmin;
+                        /* Row 0 is a staging row that is never drawn, so
+                           fill it with noise first and only then arm the
+                           motif: its first base must land on row 1. */
+                        fill_cell(&matrix[0][j], j, randnum, randmin);
+                        maybe_queue_motif(j);
 
                         spaces[j] = (int) rand() % LINES + 1;
                     }
@@ -724,20 +1088,23 @@ if (console) {
                         while (i <= LINES && (matrix[i][j].val != ' ' &&
                                matrix[i][j].val != -1)) {
                             matrix[i][j].is_head = false;
-                            if (changes) {
+                            if (changes && matrix[i][j].motif < 0) {
+                                /* never scramble a motif: it would stop
+                                   being the thing the label says it is */
                                 if (rand() % 8 == 0)
-                                    matrix[i][j].val = (int) rand() % randnum + randmin;
+                                    matrix[i][j].val = dna_mode ? rand_base()
+                                        : (int) rand() % randnum + randmin;
                             }
                             i++;
                             y++;
                         }
 
                         if (i > LINES) {
-                            matrix[z][j].val = ' ';
+                            clear_cell(&matrix[z][j], ' ');
                             continue;
                         }
 
-                        matrix[i][j].val = (int) rand() % randnum + randmin;
+                        fill_cell(&matrix[i][j], j, randnum, randmin);
                         matrix[i][j].is_head = true;
 
                         /* If we're at the top of the column and it's reached its
@@ -746,7 +1113,7 @@ if (console) {
                            already growing from growing accidentally =>
                          */
                         if (y > length[j] || firstcoldone) {
-                            matrix[z][j].val = ' ';
+                            clear_cell(&matrix[z][j], ' ');
                             matrix[0][j].val = -1;
                         }
                         firstcoldone = 1;
@@ -762,10 +1129,70 @@ if (console) {
                 y = 0;
                 z = LINES - 1;
             }
+
+            /* dnamatrix: find motif runs in this column. A run is a block
+               of cells carrying the same motif with consecutive positions
+               in it, so what is highlighted is always really that stretch
+               of the sequence. A run that is cut off by the top or bottom
+               of the screen is still shown and followed, and its label
+               says so with an ellipsis on the side that continues. */
+            if (motifs_on) {
+                for (i = y; i <= z; i++) {
+                    hl[i] = -1;
+                }
+                i = y;
+                while (i <= z) {
+                    int m = matrix[i][j].motif;
+                    if (m >= 0) {
+                        int st = i, k;
+                        int first = matrix[i][j].mpos, last;
+                        int vis, need;
+
+                        while (i + 1 <= z && matrix[i + 1][j].motif == m
+                               && matrix[i + 1][j].mpos == matrix[i][j].mpos + 1) {
+                            i++;
+                        }
+                        last = matrix[i][j].mpos;
+                        vis = last - first + 1;
+                        need = (motif_len[m] < 3) ? motif_len[m] : 3;
+
+                        /* a base or two is just noise; wait for a few */
+                        if (vis >= need) {
+                            for (k = st; k <= i; k++) {
+                                hl[k] = m;
+                            }
+                            if (callout_n < COLS) {
+                                callouts[callout_n].m = m;
+                                callouts[callout_n].srow = st - y;
+                                callouts[callout_n].erow = i - y;
+                                callouts[callout_n].col = j;
+                                callouts[callout_n].clip_top = (first > 0);
+                                callouts[callout_n].clip_bot =
+                                    (last < motif_len[m] - 1);
+                                callout_n++;
+                            }
+                        }
+                    }
+                    i++;
+                }
+            }
+
             for (i = y; i <= z; i++) {
                 move(i - y, j);
 
-                if (matrix[i][j].val == 0 || (matrix[i][j].is_head && !rainbow)) {
+                if (motifs_on && hl[i] >= 0) {
+                    /* Highlighted motif base: palette colour, bold, and
+                       it outranks the white leading character. */
+                    int pr = hl_pair[dna_motifs[hl[i]].cls];
+                    wchar_t char_array[2];
+                    attron(COLOR_PAIR(pr));
+                    attron(A_BOLD);
+                    char_array[0] = matrix[i][j].val;
+                    char_array[1] = 0;
+                    addwstr(char_array);
+                    attroff(A_BOLD);
+                    attroff(COLOR_PAIR(pr));
+                } else if (matrix[i][j].val == 0 || (matrix[i][j].is_head && !rainbow)) {
                     if (console || xwindow) {
                         attron(A_ALTCHARSET);
                     }
@@ -861,6 +1288,88 @@ if (console) {
                 }
             }
         }
+
+        /* dnamatrix: draw the callouts last so the rain cannot paint
+           over a label we have already placed. */
+        if (motifs_on && labels_on) {
+            int c;
+            for (c = 0; c < callout_n; c++) {
+                dna_callout *co = &callouts[c];
+                const char *name = dna_motifs[co->m].name;
+                const char *pre = co->clip_top ? "…" : "";
+                const char *post = co->clip_bot ? "…" : "";
+                int pr = hl_pair[dna_motifs[co->m].cls];
+                int nlen = (int) strlen(name) + co->clip_top + co->clip_bot;
+                int mid = (co->srow + co->erow) / 2;
+                int right, bcol, tcol, lo, hi, r, placed = 0;
+                char lbl[64];
+
+                if (nlen > (int) sizeof(lbl) - 12) {
+                    continue;
+                }
+
+                /* Try a bracket on the right of the strand, then on the
+                   left. A side is only usable when every cell it needs is
+                   still free, so callouts never cut through each other. */
+                for (r = 0; r < 2 && !placed; r++) {
+                    right = (r == 0);
+                    if (right) {
+                        bcol = co->col + 1;
+                        tcol = bcol + 3;
+                        lo = bcol;
+                        hi = tcol + nlen;        /* one cell of air after */
+                    } else {
+                        bcol = co->col - 1;
+                        tcol = bcol - 2 - nlen;
+                        lo = tcol - 1;
+                        hi = bcol;
+                    }
+                    if (!cells_busy(co->srow, co->erow, bcol - 1, bcol + 1)
+                        && !cells_busy(mid, mid, lo, hi)) {
+                        placed = 1;
+                    }
+                }
+                if (!placed) {
+                    continue;   /* highlight it, but no room for a label */
+                }
+                cells_claim(co->srow, co->erow, bcol - 1, bcol + 1);
+                cells_claim(mid, mid, lo, hi);
+
+                attron(COLOR_PAIR(pr));
+                attron(A_BOLD);
+
+                /* whiskers down the side of the run */
+                for (r = co->srow; r <= co->erow; r++) {
+                    if (co->erow == co->srow) {
+                        break;
+                    } else if (r == co->srow) {
+                        label_addstr(r, bcol, co->clip_top ? "│"
+                                     : (right ? "╮" : "╭"), 1);
+                    } else if (r == co->erow) {
+                        label_addstr(r, bcol, co->clip_bot ? "│"
+                                     : (right ? "╯" : "╰"), 1);
+                    } else {
+                        label_addstr(r, bcol, "│", 1);
+                    }
+                }
+
+                /* the branch and the name, padded so the rain does not
+                   run straight into the text */
+                snprintf(lbl, sizeof(lbl), " %s%s%s ", pre, name, post);
+                if (right) {
+                    label_addstr(mid, bcol, "├─", 2);
+                    label_addstr(mid, bcol + 2, lbl, nlen + 2);
+                } else {
+                    label_addstr(mid, tcol - 1, lbl, nlen + 2);
+                    label_addstr(mid, tcol + nlen + 1, "─┤", 2);
+                }
+
+                attroff(A_BOLD);
+                attroff(COLOR_PAIR(pr));
+            }
+        }
+
+        callouts_prev = callout_n;
 
         //check if -M and/or -L was used
         if (msg[0] != '\0') {

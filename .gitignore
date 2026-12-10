@@ -30,3 +30,12 @@ cmatrix.exe
 *.core
 CMakeCache.txt
 CMakeFiles/
+
+# dnamatrix / neomycin
+build/
+saver/build/
+dnamatrix
+dnamatrix.exe
+
+# local stash of the upstream clone used to create the import commit
+.git-upstream-cmatrix/

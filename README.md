@@ -1,185 +1,119 @@
-<h1 align="center">CMatrix</h1>
+# neomycin
 
-<h3 align="center"> Matrix like effect in your terminal </h3>
+> *"He's the One… resistance marker."*
 
-</p>
-<p align="center">
-  <a href="https://travis-ci.org/abishekvashok/cmatrix">
-    <img src="https://travis-ci.org/abishekvashok/cmatrix.svg?branch=master">
-  </a>
-  <a href="./COPYING">
-    <img src="https://img.shields.io/github/license/abishekvashok/cmatrix?color=blue">
-  </a>
-  <img src="https://img.shields.io/badge/contributions-welcome-orange">
-  <a href="https://github.com/abishekvashok/cmatrix/stargazers">
-    <img src="https://img.shields.io/github/stars/abishekvashok/cmatrix">
-  </a>
-  <a href="https://github.com/abishekvashok/cmatrix/network">
-    <img src="https://img.shields.io/github/forks/abishekvashok/cmatrix">
-  </a>
-</p>
+`cmatrix`, but the rain is DNA. When a known synthetic-biology part lands complete and in
+order in a falling strand, it lights up in its class colour and grows a whiskered callout
+naming it — and you can follow it as it scrolls in and out of the screen.
 
+![neomycin running as the macOS screen saver](docs/screenshot.png)
 
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
-
-## Contents
-- [Overview](#overview)
-- [Build Dependencies](#build-dependencies)
-- [Building and Installation](#building-and-installing-cmatrix)
-    - [Using configure (recommended)](#using-configure-(recommended-for-most-linux%2Fmingw-users))
-    - [Using CMake](#using-cmake)
-- [Usage](#usage)
-- [Captures](#captures)
-    - [Screenshots](#screenshots)
-    - [Screencasts](#screencasts)
-- [Maintainer](#maintainers)
-    - [Contributors](#our-contributors)
-- [Contribution Guide](#contribution-guide)
-- [License](#license)
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
-
-## :cloud: Overview
-
-CMatrix is based on the screensaver from The Matrix website. It shows text
-flying in and out in a terminal like as seen in "The Matrix" movie. It can
-scroll lines all at the same rate or asynchronously and at a user-defined
-speed.
-
-CMAtrix is inspired from 'The Matrix' movie. If you haven’t seen this movie and you are a fan of computers or sci-fi in general, go see this movie!!!
-
-> :grey_exclamation:`Disclaimer` : We are in no way affiliated in any way with the movie "The Matrix", "Warner Bros" nor
-any of its affiliates in any way, just fans.
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
-
-## :open_file_folder: Build Dependencies
-You'll probably need a decent ncurses library to get this to work. On Windows, using mingw-w64-ncurses is recommended (PDCurses will also work, but it does not support colors or bold text).
-<br>
-##### :small_blue_diamond: For Linux<br>
-Run this command to check the version of ncurses.
 ```
-ldconfig -p | grep ncurses
-```
-If you get no output then you need to install ncurses. Click below to install ncurses in Linux.
-- [ncurses](https://www.cyberciti.biz/faq/linux-install-ncurses-library-headers-on-debian-ubuntu-centos-fedora/)
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
-
-## :floppy_disk: Building and installing cmatrix
-To install cmatrix, Clone this repo in your local system and use either of the following methods from within the cmatrix directory.
-
-#### :small_blue_diamond: Using `configure` (recommended for most linux/mingw users)
-```sh
-autoreconf -i  # skip if using released tarball
-./configure
-make
-make install
+        A C T                     G A
+        C G A                     C T
+        G T A╮                    T G
+        T C A│                    A C
+        G A T├─ T7 promoter       G A
+        A A C│                    T T
+        T C G╯                    C G
+        C G T                     A A
 ```
 
-#### :small_blue_diamond: Using CMake
-Here we also show an out-of-source build in the sub directory "build".
-(Doesn't work on Windows, for now).
-```sh
-mkdir -p build
-cd build
-# to install to "/usr/local"
-cmake ..
-# OR 
-# to install to "/usr"
-#cmake -DCMAKE_INSTALL_PREFIX=/usr ..
-make
-make install
+Ships as two things:
+
+- **`dnamatrix`** — the terminal program, a fork of
+  [cmatrix](https://github.com/abishekvashok/cmatrix). Everything upstream does still
+  works, including plain cmatrix mode with `-N`.
+- **DNA Matrix.saver** — a native macOS screen saver with its own renderer, because a
+  `.saver` bundle cannot host a terminal. On Linux the terminal program plugs into
+  xscreensaver instead. See [SCREENSAVER.md](SCREENSAVER.md).
+
+Both read the same motif table: `saver/Sources/Motifs.swift` is generated from
+[`dna_motifs.h`](dna_motifs.h) at every build, so the sequences cannot drift apart.
+
+## Build
+
+```bash
+cmake -S . -B build && cmake --build build
+./build/dnamatrix
 ```
 
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
+Needs a wide-character ncurses (`brew install ncurses` on macOS). `q` quits.
 
-## :bookmark_tabs: Usage
-
-After you have installed **cmatrix** just type the command `cmatrix` to run it :)
-```sh
-cmatrix
-```
-Run with different arguments to get different effects.
-```sh
-cmatrix [-abBflohnsmVx] [-u update] [-C color]
-```
-Example:
-```sh
-cmatrix -ba -u 2 -C red
+```bash
+./build/dnamatrix -b                    # the default look, bold
+./build/dnamatrix -d 35 -D 1 -u 9       # slow, one sequence at a time
+./build/dnamatrix -d 80 -D 6            # dense, for a talk
+./build/dnamatrix -i                    # print the motif table and exit
+./build/dnamatrix -N                    # plain cmatrix
 ```
 
-For more options and **help** run `cmatrix -h` <br>OR<br> Read Manual Page by running command `man cmatrix`
+## What it does
 
-_To get the program to look most like the movie, use `cmatrix -lba`_
-_To get the program to look most like the Win/Mac screensaver, use `cmatrix -ol`_
+- **The rain is bases.** A, C, G, T instead of random glyphs.
+- **Motifs are injected, not pattern-matched.** When a strand is born it may be assigned a
+  motif; it then emits that motif's bases in order as it falls, so what you read down the
+  column really is the sequence.
+- **You can follow a hit in and out of frame.** A run is highlighted once a few of its
+  bases show and keeps its whiskers as it scrolls away. The label says what is off screen:
+  `T7 promoter…` is still arriving from above, `…T7 promoter` is leaving below, and a bare
+  `T7 promoter` means all of it is visible. A highlighted run is always a genuine
+  consecutive stretch of that motif, so a label never overstates what is there.
+- **Colour by class, not by part.** Orange promoters, gold RBSs, red terminators, pink
+  operators, cyan reporters — see [MOTIFS.md](MOTIFS.md) for the palette.
+- **Class-balanced picking.** A class is chosen before a motif, so the twenty restriction
+  sites do not drown out the three RBSs.
+- **`-k` never scrambles a motif**, because scrambling it would make the label a lie.
+- **Callouts never overlap.** A label goes right of the strand, or left if there is no
+  room, and is dropped entirely if another callout already owns those cells. The motif
+  stays highlighted either way.
 
-> :round_pushpin: _Note: cmatrix is probably not particularly portable or efficient, but it won't hog
-**too** much CPU time._
+## Options
 
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
+| Flag | Meaning |
+|---|---|
+| `-d 0..100` | Percent chance a strand carries a motif (default 35; `0` = pure DNA rain) |
+| `-D n` | Most motifs on screen at once (default 3; `0` = no limit) |
+| `-X` | Highlight motifs but draw no labels |
+| `-P` | In-place rain (cmatrix's own default): characters never move |
+| `-N` | Plain cmatrix: random glyphs, no DNA, no motifs |
+| `-i` | Print the motif table with colours and exit |
 
-## :camera: Captures
+Live keys: `+`/`-` step the motif percentage, `]`/`[` move the on-screen cap, `0`–`9` set
+the speed, `p` pauses so you can read a label. All upstream flags and keys still apply
+(`-b` bold, `-a` async, `-s` screensaver, `-u` delay, `-C` colour, `-r` rainbow, `-M`
+message, `-L` lock, `-c` classic kana…). `-c`, `-l` and `-x` remap the character set, so
+they turn the DNA layer off.
 
-#### :small_blue_diamond: Screenshots
+**dnamatrix scrolls by default** (upstream's `-o`), because that is the only mode where a
+sequence and its whiskers actually travel down the screen. `-P` restores cmatrix's
+in-place rain, where nothing moves and a motif sits still until the tail eats it.
 
-<!-- ![Special Font & bold](data/img/capture_bold_font.png?raw=true "cmatrix -bx") -->
-<p align="center">
-<img src="./data/img/capture_bold_font.png" alt="cmatrix screenshot">
-</p>
+## ⚠ About the sequences
 
-#### :small_blue_diamond: Screencasts
+The 58 motifs were written from a language model's memory and are **not verified** against
+any sequence database, vector map or publication. That is fine for a screen saver and is
+not fine for a cloning design. [MOTIFS.md](MOTIFS.md) lists every entry with the source it
+should be checked against, and flags the weakest ones. Do not copy a sequence out of here
+into a construct without checking it.
 
-<!-- ![Movie-Like Cast](data/img/capture_orig.gif?raw=true "cmatrix -xba") -->
-<p align="center">
-<img src="./data/img/capture_orig.gif" alt="cmatrix screencast">
-</p>
+## Adding your own parts
 
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
+Add a row to `dna_motifs[]` in [`dna_motifs.h`](dna_motifs.h) and rebuild — both the
+terminal program and the macOS saver pick it up:
 
-## :zap: Maintainers
-- ➤ **Abishek V Ashok** [Core] - <abishekvashok@gmail.com><br> 
-<p align="center">
-  <a href="https://twitter.com/abishekvashok">
-    <img src="https://img.shields.io/badge/Twitter-1DA1F2?style=for-the-badge&logo=twitter&logoColor=white">
-  </a>
-  <a href="https://github.com/abishekvashok">
-    <img src="https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white">
-  </a>
-</p>
+```c
+{ "my part",  "ACGTACGTAC",  CL_PROMOTER },
+```
 
+A/C/G/T only, and a motif is only chosen if it fits on screen with two rows to spare.
 
-## :busts_in_silhouette: Our Contributors
-#### :small_orange_diamond: Thanks to
-- ➤ **Chris Allegretta** <chrisa@asty.org> for writing cmatrix up in a fortnight and giving us
-  the responsibility to further improve it.
-- ➤ **Krisjon Hanson** and **Bjoern Ganslandt** for helping with bold support and
-  Bjoern again for the cursor removal code, helping with the `-u` and `-l`
-  modes/flags, and Makefile improvements.
-- ➤ **Adam Gurno** for multi-color support.
-- ➤ **Garrick West** for debian consolefont dir support.
-- ➤ **Nemo** for design thoughts and continuous help and support.
-- ➤ **John Donahue** for helping with transparent term support
-- ➤ **Ben Esacove** for Redhat 6 compatibility w/matrix.psf.gz
-- ➤ **jwz** for the xmatrix module to xscreensaver at http://www.jwz.org/xscreensaver.
-- Chris Allegretta's girlfriend **Amy** for not killing him when he stayed up till 3 AM
-  writing code.
-- ➤ **Sumit Kumar Soni** for beautifying the README.
-- The makers of the Matrix for one kickass movie!
-- ➤ Everyone who has sent (and who will send) us and Chris mails regarding
-  bugs, comments, patches or just a simple hello.
-- ➤ Everyone who has contributed to the project by opening issues and PRs on the github repository.
+## Credits and licence
 
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
+A fork of [cmatrix](https://github.com/abishekvashok/cmatrix) by Chris Allegretta and
+Abishek V Ashok, which is where everything good about the rain comes from. Licensed under
+the **GNU GPL v3 or later** — see [COPYING](COPYING). Upstream's own README is kept as
+[README.cmatrix.md](README.cmatrix.md).
 
-## :book: Contribution Guide
-If you have any suggestions/flames/patches to send, please feel free to:
-- Open issues and if possible label them, so that it is easy to categorise features, bugs etc.
-- If you solved some problems or made some valuable changes, Please open a Pull Request on Github.
-- See [contributing.md](./CONTRIBUTING.md) for more details.
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/rainbow.png)
-
-## :page_facing_up: License
-This software is provided under the GNU GPL v3. [View License](./COPYING)
-
+The DNA layer, the callouts and the macOS screen saver are additions by Michael Sedbon,
+written with Claude Code, and are under the same licence.

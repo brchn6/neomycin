@@ -55,6 +55,17 @@ final class DNAMatrixView: ScreenSaverView {
         return defaults()?.object(forKey: key)
     }
 
+    /// The sequence to rain, if one has been chosen. It has to live in the
+    /// container: the saver is sandboxed and cannot read a file from the
+    /// Documents folder, so both the Options sheet and the command-line
+    /// helper copy the file in here rather than storing a path to it.
+    static func plasmidFile() -> URL? {
+        let url = FileManager.default.temporaryDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent("dnamatrix-sequence")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     private static func defaults() -> UserDefaults? {
         if let d = ScreenSaverDefaults(forModuleWithName: defaultsDomain) {
             return d
@@ -94,6 +105,7 @@ final class DNAMatrixView: ScreenSaverView {
         let note = "fps=\(fps) rows=\(rows) "
             + "theme=\(DNAMatrixView.setting("theme") as? String ?? "(unset)") "
             + "source=\((DNAMatrixView.overrideFile() != nil) ? "override file" : "defaults") "
+            + "sequence=\(DNAMatrixView.plasmidFile() != nil ? "yes" : "no") "
             + "at \(Date())\n"
         try? note.write(to: FileManager.default.temporaryDirectory
                             .appendingPathComponent("dnamatrix-settings.txt"),
@@ -118,6 +130,9 @@ final class DNAMatrixView: ScreenSaverView {
             s.asynchronous = v
         }
         // theme: a name from dnaThemes, or "random" for one per start.
+        if let url = DNAMatrixView.plasmidFile() {
+            s.plasmid = try? PlasmidReader.load(url.path)
+        }
         if let name = DNAMatrixView.setting("theme") as? String,
            let t = dnaTheme(named: name) {
             s.theme = t

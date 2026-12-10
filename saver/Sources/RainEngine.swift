@@ -26,6 +26,9 @@ struct EngineSettings {
     var motifMax: Int = 3        // most motifs on screen at once, 0 = no cap
     var labels: Bool = true
     var asynchronous: Bool = true
+    /// A sequence to rain instead of the built-in parts. Its own features
+    /// are what gets highlighted and named.
+    var plasmid: Plasmid? = nil
 }
 
 final class RainEngine {
@@ -48,6 +51,8 @@ final class RainEngine {
     private var queuedMotif: [Int]
     private var queuedPos: [Int]
     private var symbolCol: [Bool]
+    /// Where in the loaded sequence each strand is, in plasmid mode.
+    private var colPos: [Int]
 
     private var tick = 0
     private var calloutsLastFrame = 0
@@ -80,6 +85,7 @@ final class RainEngine {
         queuedMotif = [Int](repeating: -1, count: w)
         queuedPos = [Int](repeating: 0, count: w)
         symbolCol = [Bool](repeating: false, count: w)
+        colPos = [Int](repeating: 0, count: w)
         highlight = [Int](repeating: -1, count: h)
         busy = [Bool](repeating: false, count: n)
         display = [DisplayCell](repeating: DisplayCell(), count: n)
@@ -100,6 +106,7 @@ final class RainEngine {
         self.spaces = fresh.spaces; self.updates = fresh.updates
         self.queuedMotif = fresh.queuedMotif; self.queuedPos = fresh.queuedPos
         self.symbolCol = fresh.symbolCol
+        self.colPos = fresh.colPos
         self.highlight = fresh.highlight; self.busy = fresh.busy
         self.display = fresh.display
     }
@@ -122,8 +129,42 @@ final class RainEngine {
         symbolCol[j] = Int.random(in: 0..<100) < th.symbolStrandRate
     }
 
+    /// In plasmid mode a "motif" is a feature of the loaded sequence, so
+    /// everything downstream asks through these three.
+    private func mtLen(_ m: Int) -> Int {
+        if let pl = settings.plasmid {
+            let f = pl.features[m]
+            return f.end - f.start + 1
+        }
+        return dnaMotifs[m].seq.count
+    }
+    private func mtCls(_ m: Int) -> Int {
+        settings.plasmid.map { $0.features[m].cls } ?? dnaMotifs[m].cls
+    }
+    private func mtName(_ m: Int) -> String {
+        settings.plasmid.map { $0.features[m].name } ?? dnaMotifs[m].name
+    }
+
+    /// Where a starting strand picks up the sequence. motifPercent of them
+    /// start just past a feature, so the annotated parts come round more
+    /// often than they would by chance; the rest land anywhere.
+    private func seedColumn(_ j: Int) {
+        guard let pl = settings.plasmid, !pl.isEmpty else { return }
+        var p: Int
+        if !pl.features.isEmpty, settings.motifPercent > 0,
+           Int.random(in: 0..<100) < settings.motifPercent {
+            let f = pl.features.randomElement()!
+            p = f.end + Int.random(in: 2..<8)
+        } else {
+            p = Int.random(in: 0..<pl.seq.count)
+        }
+        while p < 0 { p += pl.seq.count }
+        colPos[j] = p % pl.seq.count
+    }
+
     private func maybeQueueMotif(_ j: Int) {
         queuedMotif[j] = -1
+        if settings.plasmid != nil { seedColumn(j); return }
         guard settings.motifPercent > 0 else { return }
 
         if settings.motifMax > 0 {
@@ -152,6 +193,19 @@ final class RainEngine {
 
     private func fill(_ r: Int, _ c: Int) {
         let i = idx(r, c)
+        if let pl = settings.plasmid, !pl.isEmpty {
+            var p = colPos[c] % pl.seq.count
+            if p < 0 { p += pl.seq.count }
+            ch[i] = UInt32(pl.seq[p])
+            let f = Int(pl.at[p])
+            motif[i] = Int16(f)
+            mpos[i] = f >= 0 ? Int16(min(p - pl.features[f].start, 32000)) : 0
+            // The cell written first ends up deepest once everything has
+            // shifted down, so walk backwards: the sequence then still
+            // reads 5' -> 3' down the screen.
+            colPos[c] = (p - 1 + pl.seq.count) % pl.seq.count
+            return
+        }
         if queuedMotif[c] >= 0 {
             let m = queuedMotif[c]
             let seq = dnaMotifs[m].seq
@@ -249,7 +303,7 @@ final class RainEngine {
                     while r + 1 < rows, Int(motif[idx(r + 1, c)]) == m,
                           mpos[idx(r + 1, c)] == mpos[idx(r, c)] + 1 { r += 1 }
                     let last = Int(mpos[idx(r, c)])
-                    let len = dnaMotifs[m].seq.count
+                    let len = mtLen(m)
                     let need = min(3, len)
                     if last - first + 1 >= need {
                         for k in start...r { highlight[k] = m }
@@ -275,7 +329,7 @@ final class RainEngine {
                 var cell = DisplayCell()
                 cell.scalar = ch[i]
                 if highlight[r] >= 0 {
-                    cell.color = accent(dnaMotifs[highlight[r]].cls)
+                    cell.color = accent(mtCls(highlight[r]))
                     cell.bold = true
                 } else if head[r] {
                     cell.color = settings.theme.head
@@ -337,9 +391,8 @@ final class RainEngine {
 
     private func place(_ callouts: [Callout]) {
         for co in callouts {
-            let m = dnaMotifs[co.motif]
-            let color = accent(m.cls)
-            let text = (co.clipTop ? "\u{2026}" : "") + m.name
+            let color = accent(mtCls(co.motif))
+            let text = (co.clipTop ? "\u{2026}" : "") + mtName(co.motif)
                      + (co.clipBottom ? "\u{2026}" : "")
             let width = text.unicodeScalars.count
             let mid = (co.startRow + co.endRow) / 2

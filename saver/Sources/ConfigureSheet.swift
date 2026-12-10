@@ -14,6 +14,7 @@
 import AppKit
 import Foundation
 import ScreenSaver
+import UniformTypeIdentifiers
 
 final class ConfigureSheetController: NSObject {
     let window: NSWindow
@@ -26,6 +27,7 @@ final class ConfigureSheetController: NSObject {
     private let cap = NSSlider()
     private let labels = NSButton(checkboxWithTitle: "Name the sequences it finds",
                                   target: nil, action: nil)
+    private let sequenceLabel = NSTextField(labelWithString: "")
     private let async = NSButton(checkboxWithTitle: "Strands fall at different speeds",
                                  target: nil, action: nil)
     private let speedValue = NSTextField(labelWithString: "")
@@ -35,7 +37,7 @@ final class ConfigureSheetController: NSObject {
 
     private var cursor: CGFloat = 0
     private let width: CGFloat = 460
-    private let height: CGFloat = 430
+    private let height: CGFloat = 500
 
     init(domain: String) {
         self.domain = domain
@@ -134,6 +136,25 @@ final class ConfigureSheetController: NSObject {
 
         place(labels, height: 20)
         place(async, height: 20)
+        gap(14)
+
+        caption("Rain a sequence of your own")
+        sequenceLabel.font = .systemFont(ofSize: 11)
+        sequenceLabel.textColor = .secondaryLabelColor
+        place(sequenceLabel, height: 16)
+
+        cursor -= 26
+        let pick = NSButton(title: "Choose a FASTA or GenBank file...",
+                            target: self, action: #selector(chooseSequence))
+        pick.bezelStyle = .rounded
+        pick.frame = NSRect(x: 20, y: cursor, width: 260, height: 26)
+        window.contentView?.addSubview(pick)
+
+        let clear = NSButton(title: "Use built-in parts",
+                             target: self, action: #selector(clearSequence))
+        clear.bezelStyle = .rounded
+        clear.frame = NSRect(x: 288, y: cursor, width: 160, height: 26)
+        window.contentView?.addSubview(clear)
 
         let ok = NSButton(title: "Done", target: self, action: #selector(done))
         ok.bezelStyle = .rounded
@@ -164,6 +185,7 @@ final class ConfigureSheetController: NSObject {
         percent.integerValue = clamp(d?.object(forKey: "motifPercent") as? Int ?? 35, 0, 100)
         cap.integerValue = clamp(d?.object(forKey: "motifMax") as? Int ?? 3, 0, 10)
         labels.state = (d?.object(forKey: "labels") as? Bool ?? true) ? .on : .off
+        refreshSequenceLabel()
         async.state = (d?.object(forKey: "variableColumnSpeed") as? Bool ?? true) ? .on : .off
         refresh()
     }
@@ -186,6 +208,59 @@ final class ConfigureSheetController: NSObject {
     @objc private func capChanged() { refresh() }
 
     /// Write every control's value. Exposed for the headless test.
+    /// The saver is sandboxed and cannot read a file from Documents, so the
+    /// chosen file is copied into its container rather than stored as a path.
+    private var sequenceDestination: URL {
+        FileManager.default.temporaryDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent("dnamatrix-sequence")
+    }
+
+    private func refreshSequenceLabel() {
+        let dst = sequenceDestination
+        guard FileManager.default.fileExists(atPath: dst.path),
+              let plasmid = try? PlasmidReader.load(dst.path) else {
+            sequenceLabel.stringValue = "Currently raining the built-in parts."
+            return
+        }
+        sequenceLabel.stringValue = "\(plasmid.name): \(plasmid.seq.count) bp, "
+            + "\(plasmid.features.count) features"
+    }
+
+    @objc private func chooseSequence() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ["gb", "gbk", "genbank", "fa", "fasta",
+                                     "fna", "seq", "txt"]
+            .compactMap { UTType(filenameExtension: $0) }
+        panel.allowsOtherFileTypes = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Pick a FASTA or GenBank file to rain."
+        guard panel.runModal() == .OK, let src = panel.url else { return }
+
+        // Read it here, where the file is readable, and fail loudly rather
+        // than copying in something the saver will choke on later.
+        guard let plasmid = try? PlasmidReader.load(src.path), !plasmid.isEmpty else {
+            sequenceLabel.stringValue = "No sequence found in \(src.lastPathComponent)."
+            return
+        }
+        let dst = sequenceDestination
+        try? FileManager.default.removeItem(at: dst)
+        do {
+            try FileManager.default.copyItem(at: src, to: dst)
+        } catch {
+            sequenceLabel.stringValue = "Could not copy it in: \(error.localizedDescription)"
+            return
+        }
+        _ = plasmid
+        refreshSequenceLabel()
+    }
+
+    @objc private func clearSequence() {
+        try? FileManager.default.removeItem(at: sequenceDestination)
+        refreshSequenceLabel()
+    }
+
     func apply() {
         guard let d = defaults() else { return }
         if let name = themePopUp.selectedItem?.representedObject as? String {

@@ -39,3 +39,13 @@ dnamatrix.exe
 
 # local stash of the upstream clone used to create the import commit
 .git-upstream-cmatrix/
+
+# No sequence file gets committed by accident; the public example is the
+# one exception, and it is forced back in below.
+*.gb
+*.gbk
+*.fa
+*.fasta
+*.dna
+*.seq
+!examples/*.gb

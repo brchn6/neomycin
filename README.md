@@ -143,7 +143,7 @@ in-place rain, where nothing moves and a motif sits still until the tail eats it
 ## Rain your own plasmid
 
 ```bash
-./build/dnamatrix -g pSB1C3.gb
+./build/dnamatrix -g examples/pBR322.gb
 ```
 
 The rain becomes that sequence, falling 5' to 3', wrapping round the plasmid
@@ -154,8 +154,12 @@ it. Anything from the built-in table that also turns up in the sequence is
 highlighted too, marked `motif table` rather than `the file`.
 
 ```bash
-./build/dnamatrix -g pSB1C3.gb -i     # what it found, where, and from where
+./build/dnamatrix -g examples/pBR322.gb -i   # what it found, where, from where
 ```
+
+[`examples/pBR322.gb`](examples/pBR322.gb) is GenBank's own record for pBR322
+(accession J01749), so there is something to try it on immediately. Point `-g`
+at your own map for the real thing.
 
 GenBank or FASTA, plain or `.fa`/`.gb`/`.gbk`. A FASTA has no annotations, so
 only the built-in parts light up. `join(...)` and `complement(...)` spans are
@@ -165,7 +169,21 @@ anything from. `-d` still sets how often a strand starts just before a
 feature rather than anywhere, and `-D` still caps how many names are on
 screen at once.
 
-The sequence is read once at startup and never written anywhere.
+The screen saver does this too. Open **Options** in System Settings and pick
+a file, or:
+
+```bash
+saver/dnamatrix-config plasmid ~/maps/my_construct.gb
+saver/dnamatrix-config plasmid off          # back to the built-in parts
+```
+
+The file is **copied into the saver's container**, not linked: a screen saver
+is sandboxed and cannot read your Documents folder, whatever path it is
+given. Editing your original afterwards does not change what rains until you
+pick it again.
+
+The sequence is read once at startup and never written anywhere, and nothing
+about it leaves the machine.
 
 ## ⚠ About the sequences
 

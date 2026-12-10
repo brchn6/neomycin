@@ -6,6 +6,7 @@
 // rendering can be checked without taking over the screen.
 //
 //   render_frames <out-dir> <frames> [width] [height] [percent] [max]
+//                 [theme] [sequence-file]
 
 import CoreGraphics
 import Foundation
@@ -21,6 +22,23 @@ var settings = EngineSettings()
 if args.count > 5, let p = Int(args[5]) { settings.motifPercent = p }
 if args.count > 6, let m = Int(args[6]) { settings.motifMax = m }
 if args.count > 7, let t = dnaTheme(named: args[7]) { settings.theme = t }
+if args.count > 8 {
+    settings.plasmid = try PlasmidReader.load(args[8])
+    let pl = settings.plasmid!
+    FileHandle.standardError.write(
+        "sequence \(pl.name): \(pl.seq.count) bp, \(pl.features.count) features\n"
+            .data(using: .utf8)!)
+}
+
+/// What a label is allowed to say, and the bases it must be sitting on.
+let labelTable: [(name: String, seq: [UInt8])] = {
+    if let pl = settings.plasmid {
+        return pl.features.map {
+            ($0.name, Array(pl.seq[$0.start...$0.end]))
+        }
+    }
+    return dnaMotifs.map { ($0.name, $0.seq) }
+}()
 
 try? FileManager.default.createDirectory(atPath: outDir,
                                          withIntermediateDirectories: true)
@@ -32,7 +50,7 @@ FileHandle.standardError.write(
     "grid \(renderer.cols)x\(renderer.rows), cell \(renderer.cellWidth)x\(renderer.cellHeight)\n"
         .data(using: .utf8)!)
 
-var exact = 0, partial = 0, wrong = 0
+var exact = 0, partial = 0, wrong = 0, obscured = 0
 let cs = CGColorSpaceCreateDeviceRGB()
 for f in 0..<frames {
     engine.step()
@@ -87,11 +105,12 @@ for f in 0..<frames {
             // motif name that sits at the start (or end) of what was read.
             let clipped = text.contains("\u{2026}")
             let stripped = text.trimmingCharacters(in: CharacterSet(charactersIn: " \u{2026}\u{2500}"))
-            let candidates = dnaMotifs.filter {
+            let candidates = labelTable.filter {
                 right ? stripped.hasPrefix($0.name) : stripped.hasSuffix($0.name)
             }
             guard let motif = candidates.max(by: { $0.name.count < $1.name.count }) else {
-                print("  !! label did not match any motif: \(stripped.debugDescription)")
+                print("  !! label did not match anything: \(stripped.debugDescription)")
+                wrong += 1
                 continue
             }
             let name = motif.name
@@ -102,6 +121,40 @@ for f in 0..<frames {
             while top > 0, bars.contains(grid[top - 1][c]) { top -= 1 }
             while bot < renderer.rows - 1, bars.contains(grid[bot + 1][c]) { bot += 1 }
             let seen = String(grid[top...bot].map { $0[col] })
+            if let pl = settings.plasmid {
+                // Bracket runs of neighbouring features can touch, and a
+                // file may name several spans the same thing, so check the
+                // property that actually matters: the bases on screen occur
+                // in the file, and a feature of that name covers them.
+                // Another label's line can cross this column; those cells
+                // are not bases and cannot be checked either way.
+                guard seen.allSatisfy({ "ACGTN".contains($0) }) else {
+                    obscured += 1
+                    continue
+                }
+                let seenBytes = Array(seen.utf8)
+                let hay = pl.seq + pl.seq            // the rain wraps round
+                var found = false
+                var from = 0
+                while !found, from + seenBytes.count <= hay.count {
+                    guard let at = (from...(hay.count - seenBytes.count)).first(where: { i in
+                        Array(hay[i..<(i + seenBytes.count)]) == seenBytes
+                    }) else { break }
+                    let lo = at % pl.seq.count
+                    let hi = lo + seenBytes.count - 1
+                    found = pl.features.contains {
+                        $0.name == name && $0.start <= hi && $0.end >= lo
+                    }
+                    from = at + 1
+                }
+                if found {
+                    if clipped { partial += 1 } else { exact += 1 }
+                } else {
+                    wrong += 1
+                    print("  !! \(name) labelled bases it does not cover: \(seen)")
+                }
+                continue
+            }
             let want = String(decoding: motif.seq, as: UTF8.self)
             if clipped {
                 if want.contains(seen) { partial += 1 }
@@ -123,4 +176,5 @@ for f in 0..<frames {
     }
 }
 
-print("labels checked -> complete exact: \(exact), clipped substrings: \(partial), wrong: \(wrong)")
+print("labels checked -> complete exact: \(exact), clipped substrings: \(partial), "
+      + "wrong: \(wrong), crossed by another label so unverifiable: \(obscured)")

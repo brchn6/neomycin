@@ -28,6 +28,7 @@ set -e
 DOMAIN=com.sedbon.dnamatrix.saver
 CONTAINER="$HOME/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data"
 OVERRIDE="$CONTAINER/dnamatrix-settings.plist"
+SEQUENCE="$CONTAINER/dnamatrix-sequence"
 PLAIN="$HOME/Library/Preferences/$DOMAIN"
 
 usage() {
@@ -40,6 +41,9 @@ usage() {
     echo "  motifMax             0 or more, 0 means no limit"
     echo "  labels               true or false"
     echo "  variableColumnSpeed  true or false"
+    echo
+    echo "  plasmid <file>       rain this FASTA or GenBank file instead of"
+    echo "                       the built-in parts; 'plasmid off' to stop"
     exit 1
 }
 
@@ -51,12 +55,17 @@ show)
     else
         echo "   (none; the saver is using whatever the Options sheet set)"
     fi
+    if [ -f "$SEQUENCE" ]; then
+        echo "== raining a sequence of your own ($(wc -c < "$SEQUENCE" | tr -d ' ') bytes)"
+    else
+        echo "== raining the built-in parts"
+    fi
     echo "== unsandboxed defaults (used when the saver is not in the sandbox)"
     defaults read "$PLAIN" 2>/dev/null || echo "   (nothing set)"
     exit 0
     ;;
 reset)
-    rm -f "$OVERRIDE" "$PLAIN.plist"
+    rm -f "$OVERRIDE" "$PLAIN.plist" "$SEQUENCE"
     echo "cleared; the saver is back to the Options sheet's settings"
     exit 0
     ;;
@@ -65,6 +74,26 @@ esac
 [ $# -eq 2 ] || usage
 key=$1
 value=$2
+
+if [ "$key" = "plasmid" ]; then
+    [ -d "$CONTAINER" ] || {
+        echo "the screen saver has never run, so its container does not exist"
+        echo "yet. Start it once (System Settings > Screen Saver) and retry."
+        exit 1
+    }
+    if [ "$value" = "off" ]; then
+        rm -f "$SEQUENCE"
+        echo "back to the built-in parts."
+        exit 0
+    fi
+    [ -f "$value" ] || { echo "no such file: $value"; exit 1; }
+    # Copied, not linked: the saver is sandboxed and cannot read a file
+    # outside its own container, whatever the path says.
+    cp "$value" "$SEQUENCE"
+    echo "raining $(basename "$value") ($(wc -c < "$SEQUENCE" | tr -d ' ') bytes copied in)"
+    echo "takes effect next time the saver starts."
+    exit 0
+fi
 
 case "$key" in
 labels|variableColumnSpeed)                 type=-bool ;;

@@ -190,3 +190,20 @@ swayidle -w \
 ```
 
 More detail and the reasoning behind both: [SCREENSAVER.md](SCREENSAVER.md).
+
+## Raining your own sequence
+
+The saver can rain a plasmid of yours instead of the built-in parts. Either
+open **Options** in System Settings and choose a FASTA or GenBank file, or:
+
+```bash
+cd saver
+./dnamatrix-config plasmid ~/maps/my_construct.gb
+./dnamatrix-config plasmid off      # back to the built-in parts
+./dnamatrix-config show             # says which is in effect
+```
+
+The file is copied into the saver's container, because a sandboxed screen
+saver cannot read a file from your Documents folder however it is pointed at
+it. Re-pick the file after you edit the original. What lights up and gets
+named is the file's own annotations.

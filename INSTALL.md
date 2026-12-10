@@ -185,9 +185,12 @@ ends. It does **not** lock the screen — pair it with a real locker.
 ```bash
 swayidle -w \
   timeout 300 '/usr/local/bin/dnamatrix-wayland' \
-  resume 'pkill -f dnamatrix-wayland' \
+  resume 'pkill -f "dnamatrix-wayland-instanc[e]"' \
   timeout 600 'swaylock -f'
 ```
+
+Keep the `[e]` in the pattern: without it `pkill` also matches swayidle's own
+command line and kills swayidle.
 
 More detail and the reasoning behind both: [SCREENSAVER.md](SCREENSAVER.md).
 

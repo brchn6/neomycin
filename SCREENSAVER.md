@@ -85,8 +85,11 @@ timer", with no lock-screen integration:
 sudo cp linux/dnamatrix-wayland /usr/local/bin/
 swayidle -w \
     timeout 300 'dnamatrix-wayland' \
-    resume      'pkill -f dnamatrix-wayland-instance'
+    resume      'pkill -f "dnamatrix-wayland-instanc[e]"'
 ```
+
+Keep the `[e]`: it stops the pattern from matching swayidle's own command line, which
+holds this resume string, so `pkill` closes the terminals and leaves swayidle running.
 
 Pair it with `swaylock` or `hyprlock` if you want the screen actually locked.
 

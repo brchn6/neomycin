@@ -11,7 +11,10 @@
 #
 #   swayidle -w \
 #       timeout 300 'dnamatrix-wayland' \
-#       resume      'pkill -f "dnamatrix-wayland-instance"'
+#       resume      'pkill -f "dnamatrix-wayland-instanc[e]"'
+#
+# The [e] keeps the pattern from matching swayidle's own command line, which
+# contains this resume string; without it pkill kills swayidle too.
 set -eu
 
 DNAMATRIX="${DNAMATRIX:-dnamatrix}"

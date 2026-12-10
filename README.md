@@ -1,4 +1,4 @@
-# neomycin
+# Neomycin
 
 > *"Were you listening to me, Neo, or were you looking at the woman in the red dress?"*
 

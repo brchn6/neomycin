@@ -48,8 +48,10 @@ typedef struct {
        Kept inside the BMP on purpose: emoji are double width and would
        tear the grid in half. */
     int n_symbols;
-    unsigned int symbols[8];
-    int symbol_rate;
+    unsigned int symbols[32];
+    int symbol_rate;         /* per thousand cells, sprinkled         */
+    int symbol_strand_rate;  /* percent of strands made entirely of   */
+                             /* them, where no motif is falling       */
 } dna_theme;
 
 static const dna_theme dna_themes[] = {
@@ -63,7 +65,7 @@ static const dna_theme dna_themes[] = {
         { 208, 213, 220,  51, 183, 203, 170, 141,  39, 252 },
         { T_YELLOW, T_MAGENTA, T_YELLOW, T_CYAN, T_MAGENTA,
           T_RED, T_MAGENTA, T_BLUE, T_BLUE, T_WHITE },
-        0, { 0 }, 0
+        0, { 0 }, 0, 0
     },
     {
         "mono", "white on black, accents in greys",
@@ -74,7 +76,7 @@ static const dna_theme dna_themes[] = {
         4,
         { 231, 250, 244, 238 },
         { T_WHITE, T_WHITE, T_WHITE, T_WHITE },
-        0, { 0 }, 0
+        0, { 0 }, 0, 0
     },
     {
         "paper", "black on white, like a printed gel",
@@ -85,7 +87,7 @@ static const dna_theme dna_themes[] = {
         6,
         { 124,  54,  94,  23, 130,  58 },
         { T_RED, T_MAGENTA, T_YELLOW, T_BLUE, T_RED, T_GREEN },
-        0, { 0 }, 0
+        0, { 0 }, 0, 0
     },
     {
         "amber", "amber monochrome, 1970s terminal",
@@ -96,7 +98,7 @@ static const dna_theme dna_themes[] = {
         4,
         { 214, 229, 166, 94 },
         { T_YELLOW, T_WHITE, T_RED, T_YELLOW },
-        0, { 0 }, 0
+        0, { 0 }, 0, 0
     },
     {
         "cyberpunk", "cyan rain, magenta heads, neon accents",
@@ -107,7 +109,7 @@ static const dna_theme dna_themes[] = {
         6,
         { 201,  51, 226, 141, 208,  46 },
         { T_MAGENTA, T_CYAN, T_YELLOW, T_MAGENTA, T_RED, T_GREEN },
-        0, { 0 }, 0
+        0, { 0 }, 0, 0
     },
     {
         "barbie", "hot pink on pale pink, hearts",
@@ -118,7 +120,7 @@ static const dna_theme dna_themes[] = {
         5,
         { 161,  91, 126,  57, 136 },
         { T_MAGENTA, T_MAGENTA, T_RED, T_BLUE, T_YELLOW },
-        2, { 0x2665, 0x2764 }, 20
+        2, { 0x2665, 0x2764 }, 15, 6
     },
     {
         "christmas", "red and green strands, gold heads, snowflakes",
@@ -129,7 +131,7 @@ static const dna_theme dna_themes[] = {
         5,
         { 196,  46, 220, 231,  28 },
         { T_RED, T_GREEN, T_YELLOW, T_WHITE, T_GREEN },
-        3, { 0x2744, 0x2605, 0x273B }, 22
+        3, { 0x2744, 0x2605, 0x273B }, 18, 7
     },
     {
         "hanukkah", "blue and white strands, candle gold, dreidel letters",
@@ -140,7 +142,7 @@ static const dna_theme dna_themes[] = {
         5,
         {  39, 231, 220,  75, 153 },
         { T_BLUE, T_WHITE, T_YELLOW, T_CYAN, T_WHITE },
-        5, { 0x2721, 0x05E0, 0x05D2, 0x05D4, 0x05E9 }, 26
+        29, { 0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7, 0x05D8, 0x05D9, 0x05DB, 0x05DC, 0x05DE, 0x05E0, 0x05E1, 0x05E2, 0x05E4, 0x05E6, 0x05E7, 0x05E8, 0x05E9, 0x05EA, 0x05E0, 0x05D2, 0x05D4, 0x05E9, 0x2721, 0x2721, 0x2721 }, 12, 22
     },
     {
         "neon", "white rain, acid green heads, neon accents",
@@ -151,7 +153,7 @@ static const dna_theme dna_themes[] = {
         5,
         { 118, 201,  87, 226, 165 },
         { T_GREEN, T_MAGENTA, T_CYAN, T_YELLOW, T_MAGENTA },
-        0, { 0 }, 0
+        0, { 0 }, 0, 0
     },
     {
         "ice", "pale blues on deep navy, the odd snowflake",
@@ -162,7 +164,7 @@ static const dna_theme dna_themes[] = {
         5,
         { 231, 123,  87, 111, 159 },
         { T_WHITE, T_CYAN, T_CYAN, T_BLUE, T_WHITE },
-        1, { 0x2744 }, 14
+        1, { 0x2744 }, 10, 4
     }
 };
 

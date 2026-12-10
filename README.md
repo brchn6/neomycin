@@ -86,7 +86,11 @@ motif-class accents. Press `t` while it runs to cycle through them.
 | `ice` | pale blues on deep navy |
 
 Themes with two strand colours (`christmas`, `hanukkah`) alternate them
-between neighbouring strands. A theme with fewer accents than there are
+between neighbouring strands. Some themes also rain characters of their
+own where no sequence is falling — `hanukkah` sends down whole strands of
+Hebrew letters and Stars of David, `christmas` snowflakes and stars,
+`barbie` hearts. They never land on a motif, so a labelled stretch still
+reads as the sequence the label claims. A theme with fewer accents than there are
 motif classes reuses them in order, so two classes can share a colour, but
 neighbouring classes never do.
 

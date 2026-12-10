@@ -47,6 +47,7 @@ final class RainEngine {
     private var updates: [Int]
     private var queuedMotif: [Int]
     private var queuedPos: [Int]
+    private var symbolCol: [Bool]
 
     private var tick = 0
     private var calloutsLastFrame = 0
@@ -78,6 +79,7 @@ final class RainEngine {
         updates = (0..<w).map { _ in Int.random(in: 1...3) }
         queuedMotif = [Int](repeating: -1, count: w)
         queuedPos = [Int](repeating: 0, count: w)
+        symbolCol = [Bool](repeating: false, count: w)
         highlight = [Int](repeating: -1, count: h)
         busy = [Bool](repeating: false, count: n)
         display = [DisplayCell](repeating: DisplayCell(), count: n)
@@ -97,6 +99,7 @@ final class RainEngine {
         self.ch = fresh.ch; self.motif = fresh.motif; self.mpos = fresh.mpos
         self.spaces = fresh.spaces; self.updates = fresh.updates
         self.queuedMotif = fresh.queuedMotif; self.queuedPos = fresh.queuedPos
+        self.symbolCol = fresh.symbolCol
         self.highlight = fresh.highlight; self.busy = fresh.busy
         self.display = fresh.display
     }
@@ -108,6 +111,17 @@ final class RainEngine {
     /// A strand that is starting may be assigned a motif. Emitted back to
     /// front, because the cell written first ends up deepest once everything
     /// has shifted down — that way it still reads 5' -> 3' downward.
+    /// A theme with symbols can send down a whole strand of them where no
+    /// sequence is falling. Never over a motif: the labelled stretch has to
+    /// stay readable as the sequence it claims to be.
+    private func maybeSymbolStrand(_ j: Int) {
+        symbolCol[j] = false
+        let th = settings.theme
+        guard !th.symbols.isEmpty, th.symbolStrandRate > 0,
+              queuedMotif[j] < 0 else { return }
+        symbolCol[j] = Int.random(in: 0..<100) < th.symbolStrandRate
+    }
+
     private func maybeQueueMotif(_ j: Int) {
         queuedMotif[j] = -1
         guard settings.motifPercent > 0 else { return }
@@ -149,8 +163,14 @@ final class RainEngine {
             if queuedPos[c] >= seq.count { queuedMotif[c] = -1 }
             return
         }
-        // A theme may sprinkle its own characters through the bases.
         let th = settings.theme
+        if !th.symbols.isEmpty, symbolCol[c] {
+            ch[i] = th.symbols.randomElement()!
+            motif[i] = -1
+            mpos[i] = 0
+            return
+        }
+        // A theme may sprinkle its own characters through the bases.
         if !th.symbols.isEmpty, th.symbolRate > 0,
            Int.random(in: 0..<1000) < th.symbolRate {
             ch[i] = th.symbols.randomElement()!
@@ -190,6 +210,7 @@ final class RainEngine {
                     spaces[c] -= 1
                 } else {
                     maybeQueueMotif(c)
+                    maybeSymbolStrand(c)
                     fill(0, c)
                     spaces[c] = Int.random(in: 1...rows)
                 }

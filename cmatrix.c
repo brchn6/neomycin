@@ -108,6 +108,7 @@ int motif_max = 3;      /* most motifs on screen at once, 0 = no cap  */
 int callouts_prev = 0;  /* complete motifs found in the last frame    */
 int *mq_id = NULL;      /* motif queued for this column, -1 = none    */
 int *mq_pos = NULL;     /* next base of that motif to emit            */
+int *sym_col = NULL;    /* strand made of the theme's symbols, not DNA */
 int *hl = NULL;         /* per-column: motif highlighted on this row  */
 int motif_len[DNA_MOTIF_N];
 int hl_pair[DNA_CLASS_N];
@@ -237,6 +238,10 @@ static void fill_cell(cmatrix *c, int j, int randnum, int randmin) {
     if (dna_mode) {
         const dna_theme *th = &dna_themes[theme_i];
 
+        if (th->n_symbols > 0 && sym_col != NULL && sym_col[j]) {
+            c->val = (int) th->symbols[rand() % th->n_symbols];
+            return;
+        }
         /* A theme may sprinkle its own characters through the bases. */
         if (th->n_symbols > 0 && th->symbol_rate > 0
             && (int) (rand() % 1000) < th->symbol_rate) {
@@ -257,6 +262,28 @@ static void clear_cell(cmatrix *c, int val) {
 
 /* Called when a column starts a fresh stream: maybe arm a motif.
    May lengthen the stream so the whole motif can be on screen at once. */
+/* A theme with symbols can send down a whole strand of them where no
+   sequence is falling -- Hebrew letters between the DNA, rather than the
+   odd character sprinkled through it. Never over a motif: the labelled
+   stretch has to stay readable as the sequence it claims to be. */
+static void maybe_symbol_strand(int j) {
+    const dna_theme *th = &dna_themes[theme_i];
+
+    if (sym_col == NULL) {
+        return;
+    }
+    sym_col[j] = 0;
+    if (!dna_mode || th->n_symbols <= 0 || th->symbol_strand_rate <= 0) {
+        return;
+    }
+    if (mq_id != NULL && mq_id[j] >= 0) {
+        return;
+    }
+    if ((int) (rand() % 100) < th->symbol_strand_rate) {
+        sym_col[j] = 1;
+    }
+}
+
 static void maybe_queue_motif(int j) {
     int tries, m, c, k, n, maxlen, inflight = 0;
 
@@ -569,6 +596,11 @@ void var_init() {
     }
     mq_pos = nmalloc(COLS * sizeof(int));
 
+    if (sym_col != NULL) {
+        free(sym_col);
+    }
+    sym_col = nmalloc(COLS * sizeof(int));
+
     if (hl != NULL) {
         free(hl);
     }
@@ -603,6 +635,7 @@ void var_init() {
     for (j = 0; j <= COLS - 1; j++) {
         mq_id[j] = -1;
         mq_pos[j] = 0;
+        sym_col[j] = 0;
     }
 
     for (j = 0; j <= COLS - 1; j += 2) {
@@ -1171,6 +1204,8 @@ if (console) {
                                 clear_cell(&matrix[0][j], 0);
                             } else {
                                 maybe_queue_motif(j);
+                        maybe_symbol_strand(j);
+                                maybe_symbol_strand(j);
                                 fill_cell(&matrix[0][j], j, randnum, randmin);
                             }
                             spaces[j] = (int) rand() % LINES + 1;

@@ -1,0 +1,45 @@
+#!/bin/sh
+# Part of neomycin (dnamatrix), a fork of cmatrix.
+# Copyright (C) 2026 Michael Sedbon
+# Licensed under the GNU General Public License v3 or later; see COPYING.
+# dnamatrix fullscreen on every Wayland output, for use with swayidle.
+#
+# Wayland has no screensaver protocol, so this is what it sounds like: one
+# fullscreen terminal per output, killed when the idle period ends. It does
+# not integrate with the lock screen — pair it with a real locker
+# (swaylock, hyprlock) if you want the screen actually locked.
+#
+#   swayidle -w \
+#       timeout 300 'dnamatrix-wayland' \
+#       resume      'pkill -f "dnamatrix-wayland-instance"'
+set -eu
+
+DNAMATRIX="${DNAMATRIX:-dnamatrix}"
+ARGS="${DNAMATRIX_ARGS:--b -d 35 -D 3 -u 7 -s}"
+MARK=dnamatrix-wayland-instance
+
+term=""
+for t in foot alacritty kitty; do
+    command -v "$t" >/dev/null 2>&1 && { term="$t"; break; }
+done
+[ -n "$term" ] || { echo "install foot, alacritty or kitty" >&2; exit 1; }
+
+# One window per output when the compositor can list them, else just one.
+outputs=1
+if command -v swaymsg >/dev/null 2>&1; then
+    outputs=$(swaymsg -t get_outputs -r 2>/dev/null | grep -c '"name"' || echo 1)
+elif command -v hyprctl >/dev/null 2>&1; then
+    outputs=$(hyprctl monitors -j 2>/dev/null | grep -c '"name"' || echo 1)
+fi
+
+i=0
+while [ "$i" -lt "$outputs" ]; do
+    case "$term" in
+    foot)      foot --fullscreen --app-id="$MARK" -- "$DNAMATRIX" $ARGS & ;;
+    alacritty) alacritty --class "$MARK" -o window.startup_mode=\"Fullscreen\" \
+                   -e "$DNAMATRIX" $ARGS & ;;
+    kitty)     kitty --class "$MARK" --start-as=fullscreen "$DNAMATRIX" $ARGS & ;;
+    esac
+    i=$((i + 1))
+done
+wait

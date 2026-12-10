@@ -1,0 +1,47 @@
+#!/bin/sh
+# Part of neomycin (dnamatrix), a fork of cmatrix.
+# Copyright (C) 2026 Michael Sedbon
+# Licensed under the GNU General Public License v3 or later; see COPYING.
+# dnamatrix as an xscreensaver hack.
+#
+# xscreensaver hands a hack the window to draw into via $XSCREENSAVER_WINDOW.
+# dnamatrix is a terminal program, so a terminal emulator is drawn into that
+# window and dnamatrix is run inside it. xscreensaver takes care of running it
+# on every screen, starting it on idle and killing it on input.
+#
+# Install:
+#   sudo cp dnamatrix-xscreensaver /usr/local/bin/
+#   then add the "dnamatrix" line from linux/README.md to ~/.xscreensaver
+set -eu
+
+DNAMATRIX="${DNAMATRIX:-dnamatrix}"
+FONT_SIZE="${DNAMATRIX_FONT_SIZE:-14}"
+ARGS="${DNAMATRIX_ARGS:--b -d 35 -D 3 -u 7}"
+
+if [ -z "${XSCREENSAVER_WINDOW:-}" ]; then
+    echo "XSCREENSAVER_WINDOW is not set — run this from xscreensaver," >&2
+    echo "or just run '$DNAMATRIX' directly in a terminal." >&2
+    exit 1
+fi
+
+for term in xterm urxvt; do
+    if command -v "$term" >/dev/null 2>&1; then
+        case "$term" in
+        xterm)
+            exec xterm -into "$XSCREENSAVER_WINDOW" \
+                 -fa Monospace -fs "$FONT_SIZE" \
+                 -bg black -fg green +sb -b 0 \
+                 -e "$DNAMATRIX" $ARGS
+            ;;
+        urxvt)
+            exec urxvt -embed "$XSCREENSAVER_WINDOW" \
+                 -fn "xft:Monospace:size=$FONT_SIZE" \
+                 -bg black -fg green +sb \
+                 -e "$DNAMATRIX" $ARGS
+            ;;
+        esac
+    fi
+done
+
+echo "neither xterm nor urxvt found; install one of them" >&2
+exit 1

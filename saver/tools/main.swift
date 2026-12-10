@@ -20,6 +20,7 @@ let height = args.count > 4 ? Int(args[4]) ?? 900 : 900
 var settings = EngineSettings()
 if args.count > 5, let p = Int(args[5]) { settings.motifPercent = p }
 if args.count > 6, let m = Int(args[6]) { settings.motifMax = m }
+if args.count > 7, let t = dnaTheme(named: args[7]) { settings.theme = t }
 
 try? FileManager.default.createDirectory(atPath: outDir,
                                          withIntermediateDirectories: true)
@@ -39,7 +40,8 @@ for f in 0..<frames {
                               bitsPerComponent: 8, bytesPerRow: 0, space: cs,
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { fatalError("no context") }
-    renderer.draw(engine.display, in: ctx, size: size)
+    renderer.draw(engine.display, in: ctx, size: size,
+                  background: engine.settings.theme.background)
 
     // Report what is on screen, so correctness can be checked as text too.
     var labels: [String] = []

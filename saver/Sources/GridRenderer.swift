@@ -37,8 +37,11 @@ final class GridRenderer {
         rows = max(8, Int(size.height / cellHeight))
     }
 
-    func draw(_ display: [DisplayCell], in ctx: CGContext, size: CGSize) {
-        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+    func draw(_ display: [DisplayCell], in ctx: CGContext, size: CGSize,
+              background: (Double, Double, Double) = (0, 0, 0)) {
+        ctx.setFillColor(CGColor(red: CGFloat(background.0),
+                                 green: CGFloat(background.1),
+                                 blue: CGFloat(background.2), alpha: 1))
         ctx.fill(CGRect(origin: .zero, size: size))
         ctx.setAllowsAntialiasing(true)
         ctx.setShouldSmoothFonts(true)

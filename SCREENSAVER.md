@@ -33,6 +33,7 @@ Settings live in a defaults domain, so you can change them without rebuilding
 
 | Key | Default | What it does |
 |---|---|---|
+| `theme` | `matrix` | Colour theme, or `random`. Same names as the program's `-T` |
 | `framesPerSecond` | 14 | Scroll speed. Lower is slower and easier to read (2–30) |
 | `rows` | 60 | Rows of text to fit on screen — fewer rows means bigger characters (16–140) |
 | `motifPercent` | 35 | Percent chance a strand carries a motif (0–100) |
@@ -41,6 +42,7 @@ Settings live in a defaults domain, so you can change them without rebuilding
 | `variableColumnSpeed` | true | `false` makes every column fall at the same rate |
 
 ```bash
+defaults write com.sedbon.dnamatrix.saver theme -string cyberpunk   # colours
 defaults write com.sedbon.dnamatrix.saver framesPerSecond -int 8    # slower
 defaults write com.sedbon.dnamatrix.saver rows            -int 40   # bigger text
 defaults write com.sedbon.dnamatrix.saver motifPercent    -int 60
@@ -93,3 +95,5 @@ swayidle -w \
 ```
 
 Pair it with `swaylock` or `hyprlock` if you want the screen actually locked.
+
+A step-by-step version of all of this, with troubleshooting: [INSTALL.md](INSTALL.md).

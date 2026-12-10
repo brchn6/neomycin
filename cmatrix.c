@@ -79,6 +79,7 @@
 #endif
 
 #include "dna_motifs.h"
+#include "dna_themes.h"
 
 /* Matrix typedef */
 typedef struct cmatrix {
@@ -110,6 +111,17 @@ int *mq_pos = NULL;     /* next base of that motif to emit            */
 int *hl = NULL;         /* per-column: motif highlighted on this row  */
 int motif_len[DNA_MOTIF_N];
 int hl_pair[DNA_CLASS_N];
+
+/* --- themes -------------------------------------------------------- */
+/* Pairs 1-7 are cmatrix's (indexed by COLOR_*), 20-29 are the motif
+   classes, so the theme's own three pairs start at 33. */
+#define PAIR_RAIN     33
+#define PAIR_RAIN_ALT 34
+#define PAIR_HEAD     35
+int theme_i = 0;          /* index into dna_themes                    */
+int theme_random = 0;     /* -T random: pick one once rand is seeded  */
+int theme_pairs_ok = 0;   /* the three pairs above were allocated     */
+int theme_bg_set = 0;     /* theme paints its own background          */
 
 /* One callout to draw after the rain, so nothing paints over it */
 typedef struct {
@@ -372,6 +384,9 @@ void usage(void) {
     printf(" -m: lambda mode\n");
     printf(" -k: Characters change while scrolling. (Works without -o opt.)\n");
     printf(" -t [tty]: Set tty to use\n");
+    printf(" -T [theme]: Colour theme: matrix (default), mono, paper, amber,\n");
+    printf("             cyberpunk, barbie, christmas, hanukkah, neon, ice,\n");
+    printf("             or random. -T list describes them.\n");
 }
 
 void version(void) {
@@ -379,6 +394,85 @@ void version(void) {
         VERSION, __TIME__, __DATE__);
     printf(" Fork of cmatrix by Chris Allegretta / Abishek V Ashok\n");
     printf("Web: https://github.com/abishekvashok/cmatrix\n");
+}
+
+/* -T list: print the themes */
+void list_themes(void) {
+    int t;
+
+    printf(" dnamatrix themes (-T name)\n\n");
+    for (t = 0; t < DNA_THEME_N; t++) {
+        printf("   %-10s %s\n", dna_themes[t].name, dna_themes[t].blurb);
+    }
+    printf("\n   random     pick one of the above at startup\n");
+    printf("\n Press t while running to cycle through them.\n");
+}
+
+/* Allocate the colour pairs for the current theme. Safe to call again,
+   which is what the t key does. */
+void apply_theme(void) {
+    const dna_theme *th = &dna_themes[theme_i];
+    int wide = (COLORS >= 256);
+    int bg   = wide ? th->bg       : th->bg8;
+    int rain = wide ? th->rain     : th->rain8;
+    int alt  = wide ? th->rain_alt : th->rain_alt8;
+    int head = wide ? th->head     : th->head8;
+    int pbg;    /* background to give every pair we allocate */
+    int i;
+
+    if (bg   >= COLORS) bg   = -1;
+    if (alt  >= COLORS) alt  = -1;
+    if (rain < 0 || rain >= COLORS) rain = COLOR_GREEN;
+    if (head < 0 || head >= COLORS) head = COLOR_WHITE;
+
+    /* Every pair carries the theme's background explicitly. The two
+       tidier-looking alternatives both misbehave: a colour pair in the
+       window background (bkgdset) makes ncurses drop the per-cell
+       colours, so heads and motifs come out the colour of the rain, and
+       assume_default_colors cannot be called a second time -- switching
+       theme with the t key that way stops curses drawing at all. What
+       this costs is the odd columns, which the rain never touches:
+       theme_bg_set tells the draw loop to paint those itself. */
+    pbg = bg;
+    theme_bg_set = (bg >= 0);
+
+    theme_pairs_ok = (PAIR_HEAD < COLOR_PAIRS);
+    if (theme_pairs_ok) {
+        init_pair(PAIR_RAIN, rain, pbg);
+        init_pair(PAIR_RAIN_ALT, alt >= 0 ? alt : rain, pbg);
+        init_pair(PAIR_HEAD, head, pbg);
+    }
+
+    /* Keep cmatrix's own pairs on the theme's background, so -C and
+       rainbow mode still look right on a light theme. */
+    for (i = 1; i < 8 && i < COLORS; i++) {
+        if (init_pair(i, i, pbg) == ERR) {
+            init_pair(i, i, COLOR_BLACK);
+        }
+    }
+
+    /* Motif classes take the theme's accents in order and wrap around. */
+    for (i = 0; i < DNA_CLASS_N; i++) {
+        int pair = 20 + i;
+        int fg = th->n_accents > 0
+               ? (wide ? th->accents[i % th->n_accents]
+                       : th->accents8[i % th->n_accents])
+               : (wide ? dna_palette[i].fg256 : dna_palette[i].fg8);
+
+        hl_pair[i] = pair;
+        if (pair >= COLOR_PAIRS) {
+            hl_pair[i] = COLOR_WHITE;   /* no room: degrade, don't crash */
+            continue;
+        }
+        if (fg < 0 || fg >= COLORS) {
+            fg = COLOR_WHITE;
+        }
+        if (init_pair(pair, fg, pbg) == ERR) {
+            init_pair(pair, fg, COLOR_BLACK);
+        }
+    }
+
+    clear();
 }
 
 /* -i: print the motif table, grouped by class, with ANSI colours */
@@ -586,6 +680,7 @@ int main(int argc, char *argv[]) {
     int update = 7;
     int highnum = 0;
     int mcolor = COLOR_GREEN;
+    int color_set = 0;   /* -C was given, so leave the rain colour alone */
     int rainbow = 0;
     int lambda = 0;
     int randnum = 0;
@@ -597,11 +692,14 @@ int main(int argc, char *argv[]) {
     char *tty = NULL;
 
     srand((unsigned) time(NULL));
+    if (theme_random) {
+        theme_i = rand() % DNA_THEME_N;
+    }
     setlocale(LC_ALL, "");
 
     /* Many thanks to morph- (morph@jmss.com) for this getopt patch */
     opterr = 0;
-    while ((optchr = getopt(argc, argv, "abBcfhlLnroPsmxkVNXiM:u:d:D:C:t:")) != EOF) {
+    while ((optchr = getopt(argc, argv, "abBcfhlLnroPsmxkVNXiM:u:d:D:C:t:T:")) != EOF) {
         switch (optchr) {
         case 'N':
             dna_mode = 0;
@@ -610,6 +708,28 @@ int main(int argc, char *argv[]) {
         case 'X':
             labels_on = 0;
             break;
+        case 'T': {
+            int t, found = -1;
+
+            if (!strcasecmp(optarg, "list")) {
+                list_themes();
+                exit(0);
+            }
+            if (!strcasecmp(optarg, "random")) {
+                theme_random = 1;
+                break;
+            }
+            for (t = 0; t < DNA_THEME_N; t++) {
+                if (!strcasecmp(optarg, dna_themes[t].name)) {
+                    found = t;
+                }
+            }
+            if (found < 0) {
+                c_die(" Unknown theme. Run with -T list to see them.\n");
+            }
+            theme_i = found;
+            break;
+        }
         case 'd':
             motif_rate = atoi(optarg);
             if (motif_rate < 0) {
@@ -643,6 +763,7 @@ int main(int argc, char *argv[]) {
             bold = 2;
             break;
         case 'C':
+            color_set = 1;
             if (!strcasecmp(optarg, "green")) {
                 mcolor = COLOR_GREEN;
             } else if (!strcasecmp(optarg, "red")) {
@@ -812,30 +933,10 @@ if (console) {
             init_pair(COLOR_YELLOW, COLOR_YELLOW, COLOR_BLACK);
         }
 
-        /* dnamatrix: one pair per motif class, from pair 20 up so we
-           never tread on the pairs cmatrix indexes by COLOR_*. */
-        dna_palette[CL_PROMOTER].fg8   = COLOR_YELLOW;
-        dna_palette[CL_OPERATOR].fg8   = COLOR_MAGENTA;
-        dna_palette[CL_RBS].fg8        = COLOR_YELLOW;
-        dna_palette[CL_CDS].fg8        = COLOR_CYAN;
-        dna_palette[CL_TAG].fg8        = COLOR_MAGENTA;
-        dna_palette[CL_TERMINATOR].fg8 = COLOR_RED;
-        dna_palette[CL_RECOMB].fg8     = COLOR_MAGENTA;
-        dna_palette[CL_ORI].fg8        = COLOR_BLUE;
-        dna_palette[CL_MARKER].fg8     = COLOR_BLUE;
-        dna_palette[CL_RE].fg8         = COLOR_WHITE;
-
-        for (i = 0; i < DNA_CLASS_N; i++) {
-            int pair = 20 + i;
-            int fg = (COLORS >= 256) ? dna_palette[i].fg256 : dna_palette[i].fg8;
-            hl_pair[i] = pair;
-            if (pair >= COLOR_PAIRS) {
-                hl_pair[i] = COLOR_WHITE;   /* no room: degrade, don't crash */
-                continue;
-            }
-            if (init_pair(pair, fg, -1) == ERR) {
-                init_pair(pair, fg, COLOR_BLACK);
-            }
+        /* dnamatrix: the theme owns the rain, head and class colours */
+        apply_theme();
+        if (!color_set) {
+            mcolor = theme_pairs_ok ? PAIR_RAIN : COLOR_GREEN;
         }
     } else {
         motifs_on = 0;  /* no colours, no point pretending */
@@ -991,6 +1092,14 @@ if (console) {
                     if (motif_rate < 0) {
                         motif_rate = 0;
                     }
+                    break;
+                case 't':
+                    theme_i = (theme_i + 1) % DNA_THEME_N;
+                    apply_theme();
+                    if (!color_set) {
+                        mcolor = theme_pairs_ok ? PAIR_RAIN : COLOR_GREEN;
+                    }
+                    clear();
                     break;
                 case ']':
                     motif_max++;
@@ -1196,7 +1305,7 @@ if (console) {
                     if (console || xwindow) {
                         attron(A_ALTCHARSET);
                     }
-                    attron(COLOR_PAIR(COLOR_WHITE));
+                    attron(COLOR_PAIR(theme_pairs_ok ? PAIR_HEAD : COLOR_WHITE));
                     if (bold) {
                         attron(A_BOLD);
                     }
@@ -1212,7 +1321,7 @@ if (console) {
                         addch(matrix[i][j].val);
                     }
 
-                    attroff(COLOR_PAIR(COLOR_WHITE));
+                    attroff(COLOR_PAIR(theme_pairs_ok ? PAIR_HEAD : COLOR_WHITE));
                     if (bold) {
                         attroff(A_BOLD);
                     }
@@ -1244,7 +1353,15 @@ if (console) {
                                 break;
                        }
                     }
-                    attron(COLOR_PAIR(mcolor));
+                    /* Themes with a second strand colour alternate it
+                       between neighbouring strands. */
+                    int rpair = mcolor;
+                    if (!rainbow && !color_set && theme_pairs_ok
+                        && dna_themes[theme_i].rain_alt >= 0
+                        && ((j / 2) & 1)) {
+                        rpair = PAIR_RAIN_ALT;
+                    }
+                    attron(COLOR_PAIR(rpair));
                     if (matrix[i][j].val == 1) {
                         if (bold) {
                             attron(A_BOLD);
@@ -1284,9 +1401,27 @@ if (console) {
                             attroff(A_ALTCHARSET);
                         }
                     }
-                    attroff(COLOR_PAIR(mcolor));
+                    attroff(COLOR_PAIR(rpair));
                 }
             }
+        }
+
+        /* A theme with its own background has to paint the columns the
+           rain never draws into, or a light theme comes out striped.
+           Before the callouts, so a label can still be written over it. */
+        if (theme_bg_set && theme_pairs_ok) {
+            int br, bc;
+
+            attron(COLOR_PAIR(PAIR_RAIN));
+            for (br = 0; br < LINES; br++) {
+                for (bc = 1; bc < COLS; bc += 2) {
+                    if (br == LINES - 1 && bc == COLS - 1) {
+                        continue;   /* writing here can scroll the screen */
+                    }
+                    mvaddch(br, bc, ' ');
+                }
+            }
+            attroff(COLOR_PAIR(PAIR_RAIN));
         }
 
         /* dnamatrix: draw the callouts last so the rain cannot paint

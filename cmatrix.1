@@ -70,6 +70,14 @@ Add a message in the center of cmatrix
 Set tty to use
 .SS DNA OPTIONS
 .TP
+.B \-T \fItheme\fR
+Colour theme: \fBmatrix\fR (default), \fBmono\fR, \fBpaper\fR, \fBamber\fR,
+\fBcyberpunk\fR, \fBbarbie\fR, \fBchristmas\fR, \fBhanukkah\fR, \fBneon\fR,
+\fBice\fR, or \fBrandom\fR to pick one at startup. A theme sets the background,
+the rain, the leading base and the motif-class accents.
+.B \-T list
+describes them and exits.
+.TP
 .I -N
 Plain cmatrix mode: random glyphs, no DNA bases and no motif detection
 .TP
@@ -93,6 +101,9 @@ Raise or lower the motif percentage by 5 (same scale as \-d)
 .TP
 .I ], [
 Raise or lower the number of motifs allowed on screen at once (same as \-D)
+.TP
+.I "t"
+Cycle to the next colour theme (same set as \-T)
 .TP
 .I "a"
 Toggle asynchronous scroll

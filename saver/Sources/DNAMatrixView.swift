@@ -68,6 +68,10 @@ final class DNAMatrixView: ScreenSaverView {
         if let v = d?.object(forKey: "variableColumnSpeed") as? Bool {
             s.asynchronous = v
         }
+        // theme: a name from dnaThemes, or "random" for one per start.
+        if let name = d?.string(forKey: "theme"), let t = dnaTheme(named: name) {
+            s.theme = t
+        }
         return s
     }
 
@@ -114,7 +118,8 @@ final class DNAMatrixView: ScreenSaverView {
             ctx.fill(bounds)
             return
         }
-        renderer.draw(engine.display, in: ctx, size: bounds.size)
+        renderer.draw(engine.display, in: ctx, size: bounds.size,
+                      background: engine.settings.theme.background)
     }
 
     override var hasConfigureSheet: Bool { false }

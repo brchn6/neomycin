@@ -31,22 +31,67 @@ Ships as two things:
 Both read the same motif table: `saver/Sources/Motifs.swift` is generated from
 [`dna_motifs.h`](dna_motifs.h) at every build, so the sequences cannot drift apart.
 
-## Build
+## Install
 
 ```bash
+git clone https://github.com/michaelsedbon/neomycin.git
+cd neomycin
 cmake -S . -B build && cmake --build build
 ./build/dnamatrix
 ```
 
-Needs a wide-character ncurses (`brew install ncurses` on macOS). `q` quits.
+Needs cmake and a wide-character ncurses — `brew install cmake ncurses` on
+macOS, `sudo apt install cmake libncursesw5-dev` on Debian/Ubuntu. `q` quits.
+
+To put it on your lock screen as a real screen saver:
+
+```bash
+cd saver && ./build.sh install      # macOS: builds and installs the .saver
+```
+
+then **System Settings → Screen Saver → Other → DNA Matrix**. On Linux use
+`linux/dnamatrix-xscreensaver` (X11) or `linux/dnamatrix-wayland` (swayidle).
+Step-by-step, including how to change the settings afterwards:
+[INSTALL.md](INSTALL.md) and [SCREENSAVER.md](SCREENSAVER.md).
+
+## Run
 
 ```bash
 ./build/dnamatrix -b                    # the default look, bold
 ./build/dnamatrix -d 35 -D 1 -u 9       # slow, one sequence at a time
 ./build/dnamatrix -d 80 -D 6            # dense, for a talk
+./build/dnamatrix -T cyberpunk          # pick a colour theme
+./build/dnamatrix -T random             # a different one every time
+./build/dnamatrix -T list               # describe the themes
 ./build/dnamatrix -i                    # print the motif table and exit
 ./build/dnamatrix -N                    # plain cmatrix
 ```
+
+## Themes
+
+`-T <name>` sets the background, the rain, the bright leading base and the
+motif-class accents. Press `t` while it runs to cycle through them.
+
+| Theme | Looks like |
+|---|---|
+| `matrix` | green rain, a colour per motif class (default) |
+| `mono` | white on black, accents in greys |
+| `paper` | black on white, like a printed gel |
+| `amber` | amber monochrome, 1970s terminal |
+| `cyberpunk` | cyan rain, magenta heads, neon accents |
+| `barbie` | hot pink on pale pink |
+| `christmas` | red and green strands, gold heads |
+| `hanukkah` | blue and white strands, candle gold |
+| `neon` | ultraviolet purples and acid green |
+| `ice` | pale blues on deep navy |
+
+Themes with two strand colours (`christmas`, `hanukkah`) alternate them
+between neighbouring strands. A theme with fewer accents than there are
+motif classes reuses them in order, so two classes can share a colour, but
+neighbouring classes never do.
+
+The screen saver takes the same themes:
+`defaults write com.sedbon.dnamatrix.saver theme -string barbie`.
 
 ## What it does
 
@@ -77,10 +122,11 @@ Needs a wide-character ncurses (`brew install ncurses` on macOS). `q` quits.
 | `-X` | Highlight motifs but draw no labels |
 | `-P` | In-place rain (cmatrix's own default): characters never move |
 | `-N` | Plain cmatrix: random glyphs, no DNA, no motifs |
+| `-T name` | Colour theme, or `random`; `-T list` describes them |
 | `-i` | Print the motif table with colours and exit |
 
-Live keys: `+`/`-` step the motif percentage, `]`/`[` move the on-screen cap, `0`–`9` set
-the speed, `p` pauses so you can read a label. All upstream flags and keys still apply
+Live keys: `+`/`-` step the motif percentage, `]`/`[` move the on-screen cap, `t` cycles
+themes, `0`–`9` set the speed, `p` pauses so you can read a label. All upstream flags and keys still apply
 (`-b` bold, `-a` async, `-s` screensaver, `-u` delay, `-C` colour, `-r` rainbow, `-M`
 message, `-L` lock, `-c` classic kana…). `-c`, `-l` and `-x` remap the character set, so
 they turn the DNA layer off.

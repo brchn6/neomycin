@@ -21,6 +21,7 @@ struct DisplayCell {
 }
 
 struct EngineSettings {
+    var theme: DNATheme = dnaThemes[0]
     var motifPercent: Int = 35   // chance a new strand carries a motif
     var motifMax: Int = 3        // most motifs on screen at once, 0 = no cap
     var labels: Bool = true
@@ -29,8 +30,6 @@ struct EngineSettings {
 
 final class RainEngine {
     // Tunables that are not worth exposing.
-    private let headColor = (1.0, 1.0, 1.0)
-    private let bodyColor = (0.10, 0.90, 0.35)
     private let strandBreakPercent = 8
     private let bases: [UInt8] = Array("ACGT".utf8)
 
@@ -248,13 +247,17 @@ final class RainEngine {
                 var cell = DisplayCell()
                 cell.scalar = UInt32(ch[i])
                 if highlight[r] >= 0 {
-                    cell.color = DNAClass.colors[dnaMotifs[highlight[r]].cls]
+                    cell.color = accent(dnaMotifs[highlight[r]].cls)
                     cell.bold = true
                 } else if head[r] {
-                    cell.color = headColor
+                    cell.color = settings.theme.head
                     cell.bold = true
                 } else {
-                    cell.color = bodyColor
+                    // Themes with a second strand colour alternate it
+                    // between neighbouring strands. Only every other
+                    // column rains, so the parity to test is c / 2.
+                    cell.color = ((c / 2) % 2 == 1 ? settings.theme.rainAlt : nil)
+                        ?? settings.theme.rain
                     cell.alpha = max(0.45, 1.0 - Double(depth) * 0.045)
                 }
                 display[i] = cell
@@ -296,10 +299,18 @@ final class RainEngine {
         }
     }
 
+    /// A motif class's colour under the current theme. Themes with fewer
+    /// accents than classes reuse them in order.
+    private func accent(_ cls: Int) -> (Double, Double, Double) {
+        let a = settings.theme.accents
+        guard !a.isEmpty else { return DNAClass.colors[cls] }
+        return a[cls % a.count]
+    }
+
     private func place(_ callouts: [Callout]) {
         for co in callouts {
             let m = dnaMotifs[co.motif]
-            let color = DNAClass.colors[m.cls]
+            let color = accent(m.cls)
             let text = (co.clipTop ? "\u{2026}" : "") + m.name
                      + (co.clipBottom ? "\u{2026}" : "")
             let width = text.unicodeScalars.count

@@ -1,0 +1,180 @@
+# Installing neomycin
+
+Two separate things live in this repo, and you can install either on its own:
+
+| | What it is | Install |
+|---|---|---|
+| `dnamatrix` | the terminal program | [macOS](#macos-terminal-program) · [Linux](#linux-terminal-program) |
+| **DNA Matrix.saver** | a real macOS screen saver | [below](#macos-screen-saver) |
+| xscreensaver hack | the same rain as a Linux screen saver | [below](#linux-screen-saver) |
+
+---
+
+## macOS: terminal program
+
+```bash
+# 1. dependencies (skip any you already have)
+brew install cmake ncurses
+
+# 2. get the source
+git clone https://github.com/michaelsedbon/neomycin.git
+cd neomycin
+
+# 3. build
+cmake -S . -B build && cmake --build build
+
+# 4. run
+./build/dnamatrix
+```
+
+`q` quits. To be able to type `dnamatrix` from anywhere:
+
+```bash
+sudo cmake --install build          # /usr/local/bin/dnamatrix + man page
+# or, without sudo:
+ln -s "$PWD/build/dnamatrix" ~/.local/bin/dnamatrix
+```
+
+If the build cannot find ncurses, point cmake at Homebrew's copy:
+
+```bash
+cmake -S . -B build -DCURSES_INCLUDE_PATH="$(brew --prefix ncurses)/include" \
+                    -DCURSES_LIBRARY="$(brew --prefix ncurses)/lib/libncursesw.dylib"
+```
+
+## Linux: terminal program
+
+```bash
+# Debian / Ubuntu
+sudo apt install git cmake libncursesw5-dev
+# Fedora
+sudo dnf install git cmake ncurses-devel
+# Arch
+sudo pacman -S git cmake ncurses
+
+git clone https://github.com/michaelsedbon/neomycin.git
+cd neomycin
+cmake -S . -B build && cmake --build build
+./build/dnamatrix
+sudo cmake --install build          # optional: /usr/local/bin/dnamatrix
+```
+
+---
+
+## macOS: screen saver
+
+A screen saver bundle cannot host a terminal, so the rain is reimplemented in
+Swift in `saver/`. It is the same engine and the same motif table — the table
+is generated from `dna_motifs.h` on every build, so the two can never drift
+apart.
+
+```bash
+cd neomycin/saver
+./build.sh install
+```
+
+That builds `DNA Matrix.saver`, signs it ad-hoc and copies it to
+`~/Library/Screen Savers/`. Then:
+
+1. **System Settings → Screen Saver**
+   (it is a button in the **Wallpaper** pane on some versions — the Screen
+   Saver pane is its own item in the sidebar on Sequoia and later)
+2. scroll to **Other**
+3. pick **DNA Matrix**
+
+macOS runs one copy per connected display and starts it on idle, so
+"fullscreen on every screen, automatically" is the system's job once it is
+installed. To see it immediately without waiting for the idle timer:
+
+```bash
+open -a ScreenSaverEngine
+```
+
+Move the mouse to stop it. You can also assign a hot corner under
+**System Settings → Desktop & Dock → Hot Corners → Start Screen Saver**.
+
+### Changing the saver's settings
+
+The saver has no settings sheet; it reads a defaults domain, so settings can
+be changed without rebuilding. Changes take effect the next time it starts.
+
+```bash
+defaults write com.sedbon.dnamatrix.saver theme -string cyberpunk
+defaults write com.sedbon.dnamatrix.saver framesPerSecond -int 8
+defaults write com.sedbon.dnamatrix.saver rows -int 40
+defaults write com.sedbon.dnamatrix.saver motifPercent -int 60
+defaults write com.sedbon.dnamatrix.saver motifMax -int 2
+defaults write com.sedbon.dnamatrix.saver labels -bool true
+defaults write com.sedbon.dnamatrix.saver variableColumnSpeed -bool true
+```
+
+| Key | Default | Range | What it does |
+|---|---|---|---|
+| `theme` | `matrix` | any theme name, or `random` | colours; see the themes table in the README |
+| `framesPerSecond` | 14 | 2–30 | scroll speed — lower is slower and easier to read |
+| `rows` | 60 | 16–140 | rows of text on a full screen — fewer means bigger letters |
+| `motifPercent` | 35 | 0–100 | chance a new strand carries a motif; `0` is pure DNA rain |
+| `motifMax` | 3 | 0+ | most motifs on screen at once; `0` is no limit |
+| `labels` | true | | draw the whiskered callout naming each motif |
+| `variableColumnSpeed` | true | | strands fall at different speeds |
+
+To see what is set, or to start over:
+
+```bash
+defaults read com.sedbon.dnamatrix.saver
+defaults delete com.sedbon.dnamatrix.saver        # back to the defaults
+```
+
+### Uninstalling
+
+```bash
+rm -rf ~/Library/"Screen Savers"/"DNA Matrix.saver"
+defaults delete com.sedbon.dnamatrix.saver
+```
+
+### If macOS will not show it
+
+- The bundle must be in `~/Library/Screen Savers/` (that is what `build.sh
+  install` does). `ls ~/Library/"Screen Savers"` should list it.
+- Log out and back in, or `killall ScreenSaverEngine`, if the list is stale.
+- It is ad-hoc signed for this machine, not notarised, because you built it
+  yourself. `codesign -v ~/Library/"Screen Savers"/"DNA Matrix.saver"` should
+  say *valid on disk*.
+
+---
+
+## Linux: screen saver
+
+### X11, with xscreensaver
+
+`linux/dnamatrix-xscreensaver` draws a terminal into the window xscreensaver
+hands it and runs dnamatrix inside. xscreensaver handles every screen, the
+idle timer and the unlock.
+
+```bash
+sudo cp linux/dnamatrix-xscreensaver /usr/local/bin/
+```
+
+Add to `~/.xscreensaver` under `programs:`
+
+```
+  "DNA Matrix"  dnamatrix-xscreensaver  \n\
+```
+
+then pick it in `xscreensaver-settings`. It needs a terminal that can draw
+into a given window — `xterm -into` is used by default.
+
+### Wayland, with swayidle
+
+Wayland has no screensaver protocol, so `linux/dnamatrix-wayland` is what it
+sounds like: one fullscreen terminal per output, killed when the idle period
+ends. It does **not** lock the screen — pair it with a real locker.
+
+```bash
+swayidle -w \
+  timeout 300 '/usr/local/bin/dnamatrix-wayland' \
+  resume 'pkill -f dnamatrix-wayland' \
+  timeout 600 'swaylock -f'
+```
+
+More detail and the reasoning behind both: [SCREENSAVER.md](SCREENSAVER.md).

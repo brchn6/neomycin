@@ -29,8 +29,7 @@ swiftc -O -swift-version 5 \
     -emit-library -Xlinker -bundle \
     -framework AppKit -framework ScreenSaver \
     -o "$BUNDLE/Contents/MacOS/DNAMatrix" \
-    Sources/Motifs.swift Sources/RainEngine.swift \
-    Sources/GridRenderer.swift Sources/DNAMatrixView.swift
+    Sources/*.swift
 
 # An ad-hoc signature is enough for a saver you build and run yourself;
 # without it recent macOS may refuse to load the bundle.

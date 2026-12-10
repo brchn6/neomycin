@@ -83,13 +83,19 @@ timer", with no lock-screen integration:
 
 ```bash
 sudo cp linux/dnamatrix-wayland /usr/local/bin/
-swayidle -w \
+swayidle \
     timeout 300 'dnamatrix-wayland' \
     resume      'pkill -f "dnamatrix-wayland-instanc[e]"'
 ```
 
 Keep the `[e]`: it stops the pattern from matching swayidle's own command line, which
 holds this resume string, so `pkill` closes the terminals and leaves swayidle running.
+Leave out `-w`: it makes swayidle wait for the wrapper, which runs until its windows
+close, so the resume command never runs.
+
+Works on sway, Hyprland and KDE Plasma (one window per screen; on Plasma a KWin script
+places them). `DNAMATRIX_FONT_SIZE` sets the letter size, and `DNAMATRIX_ARGS_0`,
+`DNAMATRIX_ARGS_1`, ... give each screen its own flags, e.g. `DNAMATRIX_ARGS_1="-T ice"`.
 
 Pair it with `swaylock` or `hyprlock` if you want the screen actually locked.
 

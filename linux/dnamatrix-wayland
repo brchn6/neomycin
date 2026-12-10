@@ -25,12 +25,16 @@ done
 [ -n "$term" ] || { echo "install foot, alacritty or kitty" >&2; exit 1; }
 
 # One window per output when the compositor can list them, else just one.
+# grep -c prints 0 and fails when nothing matches (swaymsg or hyprctl is
+# installed but is not the running compositor), so check the count instead
+# of appending a fallback to it.
 outputs=1
 if command -v swaymsg >/dev/null 2>&1; then
-    outputs=$(swaymsg -t get_outputs -r 2>/dev/null | grep -c '"name"' || echo 1)
+    outputs=$(swaymsg -t get_outputs -r 2>/dev/null | grep -c '"name"') || true
 elif command -v hyprctl >/dev/null 2>&1; then
-    outputs=$(hyprctl monitors -j 2>/dev/null | grep -c '"name"' || echo 1)
+    outputs=$(hyprctl monitors -j 2>/dev/null | grep -c '"name"') || true
 fi
+[ "${outputs:-0}" -ge 1 ] 2>/dev/null || outputs=1
 
 i=0
 while [ "$i" -lt "$outputs" ]; do

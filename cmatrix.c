@@ -189,6 +189,13 @@ static void label_addstr(int row, int col, const char *s, int w) {
 
 static void wipe_labels(void) {
     int r, c;
+
+    /* The blank has to carry the theme's pair: a plain space is drawn
+       in pair 0, which on a light theme leaves a black hole wherever a
+       label used to be. */
+    if (theme_pairs_ok) {
+        attron(COLOR_PAIR(PAIR_RAIN));
+    }
     for (r = 0; r < LINES; r++) {
         for (c = 0; c < COLS; c++) {
             if (label_dirty[r * COLS + c]) {
@@ -197,6 +204,9 @@ static void wipe_labels(void) {
                 addch(' ');
             }
         }
+    }
+    if (theme_pairs_ok) {
+        attroff(COLOR_PAIR(PAIR_RAIN));
     }
 }
 
@@ -224,7 +234,19 @@ static void fill_cell(cmatrix *c, int j, int randnum, int randmin) {
     }
     c->motif = -1;
     c->mpos = 0;
-    c->val = dna_mode ? rand_base() : (int) rand() % randnum + randmin;
+    if (dna_mode) {
+        const dna_theme *th = &dna_themes[theme_i];
+
+        /* A theme may sprinkle its own characters through the bases. */
+        if (th->n_symbols > 0 && th->symbol_rate > 0
+            && (int) (rand() % 1000) < th->symbol_rate) {
+            c->val = (int) th->symbols[rand() % th->n_symbols];
+            return;
+        }
+        c->val = rand_base();
+    } else {
+        c->val = (int) rand() % randnum + randmin;
+    }
 }
 
 static void clear_cell(cmatrix *c, int val) {
@@ -1255,7 +1277,7 @@ if (console) {
                     if (m >= 0) {
                         int st = i, k;
                         int first = matrix[i][j].mpos, last;
-                        int vis, need;
+                        int vis, need, label_need;
 
                         while (i + 1 <= z && matrix[i + 1][j].motif == m
                                && matrix[i + 1][j].mpos == matrix[i][j].mpos + 1) {
@@ -1265,12 +1287,24 @@ if (console) {
                         vis = last - first + 1;
                         need = (motif_len[m] < 3) ? motif_len[m] : 3;
 
+                        /* A label is horizontal text in a vertical
+                           picture, so it has to earn its place: a short
+                           site gets one only when all of it is on
+                           screen, and a long one needs a real stretch
+                           visible. Colour is cheaper and starts at
+                           three bases, so a run entering the screen
+                           lights up before it is named. */
+                        label_need = (motif_len[m] <= 8) ? motif_len[m] : 6;
+                        if (label_need < need) {
+                            label_need = need;
+                        }
+
                         /* a base or two is just noise; wait for a few */
                         if (vis >= need) {
                             for (k = st; k <= i; k++) {
                                 hl[k] = m;
                             }
-                            if (callout_n < COLS) {
+                            if (vis >= label_need && callout_n < COLS) {
                                 callouts[callout_n].m = m;
                                 callouts[callout_n].srow = st - y;
                                 callouts[callout_n].erow = i - y;
@@ -1415,9 +1449,6 @@ if (console) {
             attron(COLOR_PAIR(PAIR_RAIN));
             for (br = 0; br < LINES; br++) {
                 for (bc = 1; bc < COLS; bc += 2) {
-                    if (br == LINES - 1 && bc == COLS - 1) {
-                        continue;   /* writing here can scroll the screen */
-                    }
                     mvaddch(br, bc, ' ');
                 }
             }

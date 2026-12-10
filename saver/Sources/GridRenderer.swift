@@ -20,6 +20,18 @@ final class GridRenderer {
     private let font: CTFont
     private let boldFont: CTFont
     private let ascent: CGFloat
+    private var fallbacks: [UInt32: CTFont] = [:]
+
+    /// A font that can draw this character, for the ones Menlo lacks.
+    /// Cached, because CTFontCreateForString is not cheap enough to call
+    /// per cell per frame.
+    private func fallbackFont(for scalar: Unicode.Scalar) -> CTFont? {
+        if let f = fallbacks[scalar.value] { return f }
+        let s = String(Character(scalar)) as CFString
+        let f = CTFontCreateForString(font, s, CFRange(location: 0, length: 1))
+        fallbacks[scalar.value] = f
+        return f
+    }
 
     init(size: CGSize, fontSize: CGFloat) {
         font = CTFontCreateWithName("Menlo-Regular" as CFString, fontSize, nil)
@@ -62,8 +74,16 @@ final class GridRenderer {
                 if !CTFontGetGlyphsForCharacters(use, &chars, &glyphs, chars.count) {
                     use = font
                     glyphs = [CGGlyph](repeating: 0, count: chars.count)
-                    guard CTFontGetGlyphsForCharacters(use, &chars, &glyphs, chars.count)
-                    else { continue }
+                    if !CTFontGetGlyphsForCharacters(use, &chars, &glyphs, chars.count) {
+                        // Menlo has no Hebrew, and a theme may put dreidel
+                        // letters in the rain: ask the system for a font
+                        // that can draw this one, and remember it.
+                        guard let fallback = fallbackFont(for: scalar) else { continue }
+                        use = fallback
+                        glyphs = [CGGlyph](repeating: 0, count: chars.count)
+                        guard CTFontGetGlyphsForCharacters(use, &chars, &glyphs, chars.count)
+                        else { continue }
+                    }
                 }
 
                 ctx.setFillColor(CGColor(red: CGFloat(cell.color.0),

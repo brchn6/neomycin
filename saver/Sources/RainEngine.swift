@@ -31,14 +31,14 @@ struct EngineSettings {
 final class RainEngine {
     // Tunables that are not worth exposing.
     private let strandBreakPercent = 8
-    private let bases: [UInt8] = Array("ACGT".utf8)
+    private let bases: [UInt32] = Array("ACGT".utf8).map(UInt32.init)
 
     private(set) var cols: Int
     private(set) var rows: Int
     var settings: EngineSettings
 
     // One entry per cell, row-major. motif < 0 means plain noise.
-    private var ch: [UInt8]
+    private var ch: [UInt32]
     private var motif: [Int16]
     private var mpos: [Int16]
 
@@ -71,7 +71,7 @@ final class RainEngine {
         self.rows = h
         self.settings = settings
         let n = w * h
-        ch = [UInt8](repeating: 0, count: n)
+        ch = [UInt32](repeating: 0, count: n)
         motif = [Int16](repeating: -1, count: n)
         mpos = [Int16](repeating: 0, count: n)
         spaces = (0..<w).map { _ in Int.random(in: 1...h) }
@@ -142,14 +142,21 @@ final class RainEngine {
             let m = queuedMotif[c]
             let seq = dnaMotifs[m].seq
             let p = seq.count - 1 - queuedPos[c]
-            ch[i] = seq[p]
+            ch[i] = UInt32(seq[p])
             motif[i] = Int16(m)
             mpos[i] = Int16(p)
             queuedPos[c] += 1
             if queuedPos[c] >= seq.count { queuedMotif[c] = -1 }
             return
         }
-        ch[i] = bases.randomElement()!
+        // A theme may sprinkle its own characters through the bases.
+        let th = settings.theme
+        if !th.symbols.isEmpty, th.symbolRate > 0,
+           Int.random(in: 0..<1000) < th.symbolRate {
+            ch[i] = th.symbols.randomElement()!
+        } else {
+            ch[i] = bases.randomElement()!
+        }
         motif[i] = -1
         mpos[i] = 0
     }
@@ -245,7 +252,7 @@ final class RainEngine {
                 guard ch[i] != 0 else { depth = 0; continue }
                 depth += 1
                 var cell = DisplayCell()
-                cell.scalar = UInt32(ch[i])
+                cell.scalar = ch[i]
                 if highlight[r] >= 0 {
                     cell.color = accent(dnaMotifs[highlight[r]].cls)
                     cell.bold = true

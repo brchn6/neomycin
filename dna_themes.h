@@ -43,6 +43,13 @@ typedef struct {
     int n_accents;
     int accents[DNA_CLASS_N];
     int accents8[DNA_CLASS_N];
+    /* Characters other than A/C/G/T that this theme sprinkles into the
+       rain, as Unicode code points, and how often (per thousand cells).
+       Kept inside the BMP on purpose: emoji are double width and would
+       tear the grid in half. */
+    int n_symbols;
+    unsigned int symbols[8];
+    int symbol_rate;
 } dna_theme;
 
 static const dna_theme dna_themes[] = {
@@ -55,7 +62,8 @@ static const dna_theme dna_themes[] = {
         10,
         { 208, 213, 220,  51, 183, 203, 170, 141,  39, 252 },
         { T_YELLOW, T_MAGENTA, T_YELLOW, T_CYAN, T_MAGENTA,
-          T_RED, T_MAGENTA, T_BLUE, T_BLUE, T_WHITE }
+          T_RED, T_MAGENTA, T_BLUE, T_BLUE, T_WHITE },
+        0, { 0 }, 0
     },
     {
         "mono", "white on black, accents in greys",
@@ -65,7 +73,8 @@ static const dna_theme dna_themes[] = {
         231, T_WHITE,
         4,
         { 231, 250, 244, 238 },
-        { T_WHITE, T_WHITE, T_WHITE, T_WHITE }
+        { T_WHITE, T_WHITE, T_WHITE, T_WHITE },
+        0, { 0 }, 0
     },
     {
         "paper", "black on white, like a printed gel",
@@ -75,7 +84,8 @@ static const dna_theme dna_themes[] = {
         16, T_BLACK,
         6,
         { 124,  54,  94,  23, 130,  58 },
-        { T_RED, T_MAGENTA, T_YELLOW, T_BLUE, T_RED, T_GREEN }
+        { T_RED, T_MAGENTA, T_YELLOW, T_BLUE, T_RED, T_GREEN },
+        0, { 0 }, 0
     },
     {
         "amber", "amber monochrome, 1970s terminal",
@@ -85,7 +95,8 @@ static const dna_theme dna_themes[] = {
         229, T_YELLOW,
         4,
         { 214, 229, 166, 94 },
-        { T_YELLOW, T_WHITE, T_RED, T_YELLOW }
+        { T_YELLOW, T_WHITE, T_RED, T_YELLOW },
+        0, { 0 }, 0
     },
     {
         "cyberpunk", "cyan rain, magenta heads, neon accents",
@@ -95,57 +106,63 @@ static const dna_theme dna_themes[] = {
         201, T_MAGENTA,
         6,
         { 201,  51, 226, 141, 208,  46 },
-        { T_MAGENTA, T_CYAN, T_YELLOW, T_MAGENTA, T_RED, T_GREEN }
+        { T_MAGENTA, T_CYAN, T_YELLOW, T_MAGENTA, T_RED, T_GREEN },
+        0, { 0 }, 0
     },
     {
-        "barbie", "hot pink on pale pink",
+        "barbie", "hot pink on pale pink, hearts",
         225, T_WHITE,
         198, T_MAGENTA,
         T_NONE, T_NONE,
         161, T_RED,
         5,
         { 161,  91, 126,  57, 136 },
-        { T_MAGENTA, T_MAGENTA, T_RED, T_BLUE, T_YELLOW }
+        { T_MAGENTA, T_MAGENTA, T_RED, T_BLUE, T_YELLOW },
+        2, { 0x2665, 0x2764 }, 20
     },
     {
-        "christmas", "red and green strands, gold heads",
+        "christmas", "red and green strands, gold heads, snowflakes",
         16, T_BLACK,
         34, T_GREEN,
         160, T_RED,
         220, T_YELLOW,
         5,
         { 196,  46, 220, 231,  28 },
-        { T_RED, T_GREEN, T_YELLOW, T_WHITE, T_GREEN }
+        { T_RED, T_GREEN, T_YELLOW, T_WHITE, T_GREEN },
+        3, { 0x2744, 0x2605, 0x273B }, 22
     },
     {
-        "hanukkah", "blue and white strands, candle gold",
+        "hanukkah", "blue and white strands, candle gold, dreidel letters",
         16, T_BLACK,
         33, T_BLUE,
         231, T_WHITE,
         220, T_YELLOW,
         5,
         {  39, 231, 220,  75, 153 },
-        { T_BLUE, T_WHITE, T_YELLOW, T_CYAN, T_WHITE }
+        { T_BLUE, T_WHITE, T_YELLOW, T_CYAN, T_WHITE },
+        5, { 0x2721, 0x05E0, 0x05D2, 0x05D4, 0x05E9 }, 26
     },
     {
-        "neon", "ultraviolet purples and acid green",
+        "neon", "white rain, acid green heads, neon accents",
         16, T_BLACK,
-        129, T_MAGENTA,
+        231, T_WHITE,
         T_NONE, T_NONE,
         118, T_GREEN,
         5,
         { 118, 201,  87, 226, 165 },
-        { T_GREEN, T_MAGENTA, T_CYAN, T_YELLOW, T_MAGENTA }
+        { T_GREEN, T_MAGENTA, T_CYAN, T_YELLOW, T_MAGENTA },
+        0, { 0 }, 0
     },
     {
-        "ice", "pale blues on deep navy",
+        "ice", "pale blues on deep navy, the odd snowflake",
         17, T_BLUE,
         45, T_CYAN,
         T_NONE, T_NONE,
         231, T_WHITE,
         5,
         { 231, 123,  87, 111, 159 },
-        { T_WHITE, T_CYAN, T_CYAN, T_BLUE, T_WHITE }
+        { T_WHITE, T_CYAN, T_CYAN, T_BLUE, T_WHITE },
+        1, { 0x2744 }, 14
     }
 };
 

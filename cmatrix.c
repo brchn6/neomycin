@@ -80,6 +80,7 @@
 
 #include "dna_motifs.h"
 #include "dna_themes.h"
+#include "dna_plasmid.h"
 
 /* Matrix typedef */
 typedef struct cmatrix {
@@ -111,6 +112,26 @@ int *mq_pos = NULL;     /* next base of that motif to emit            */
 int *sym_col = NULL;    /* strand made of the theme's symbols, not DNA */
 int *hl = NULL;         /* per-column: motif highlighted on this row  */
 int motif_len[DNA_MOTIF_N];
+
+/* --- plasmid mode -------------------------------------------------- */
+int plasmid_on = 0;       /* -g: rain a sequence from a file           */
+long *col_pos = NULL;     /* where in that sequence each strand is     */
+
+/* In plasmid mode a "motif" is a feature of the loaded sequence, so
+   everything downstream asks through these three instead of indexing
+   the built-in table. */
+static int mt_len(int m) {
+    if (plasmid_on) {
+        return (int) (plasmid_feat[m].end - plasmid_feat[m].start + 1);
+    }
+    return motif_len[m];
+}
+static int mt_cls(int m) {
+    return plasmid_on ? plasmid_feat[m].cls : dna_motifs[m].cls;
+}
+static const char *mt_name(int m) {
+    return plasmid_on ? plasmid_feat[m].name : dna_motifs[m].name;
+}
 int hl_pair[DNA_CLASS_N];
 
 /* --- themes -------------------------------------------------------- */
@@ -219,6 +240,26 @@ static int rand_base(void) {
 /* Write the next character of column j into cell c. Keeps the motif
    tags in step so a queued motif comes out as one contiguous run. */
 static void fill_cell(cmatrix *c, int j, int randnum, int randmin) {
+    if (plasmid_on && col_pos != NULL) {
+        long p = col_pos[j];
+        int f;
+
+        if (p < 0) {
+            p += plasmid_len;
+        }
+        if (p >= plasmid_len) {
+            p -= plasmid_len;
+        }
+        c->val = (unsigned char) plasmid_seq[p];
+        f = plasmid_at[p];
+        c->motif = (short) f;
+        c->mpos = (f >= 0) ? (short) (p - plasmid_feat[f].start) : 0;
+        /* Scrolling shifts everything down a row per tick, so the base
+           written first ends up deepest: walk backwards there and the
+           sequence still reads 5' -> 3' down the screen. */
+        col_pos[j] = oldstyle ? p - 1 : p + 1;
+        return;
+    }
     if (motifs_on && mq_id != NULL && mq_id[j] >= 0) {
         int m = mq_id[j];
         /* Old-style scrolling shifts every cell down one row per tick, so
@@ -284,9 +325,37 @@ static void maybe_symbol_strand(int j) {
     }
 }
 
+/* Where a starting strand picks up the sequence. -d per cent of them
+   start just past a feature, so the annotated parts come round more
+   often than they would by chance; the rest land anywhere. */
+static void plasmid_seed_column(int j) {
+    long p;
+
+    if (!plasmid_on || col_pos == NULL || plasmid_len <= 0) {
+        return;
+    }
+    if (plasmid_feat_n > 0 && motif_rate > 0
+        && (int) (rand() % 100) < motif_rate) {
+        const dna_feature *f = &plasmid_feat[rand() % plasmid_feat_n];
+        long lead = 2 + (long) (rand() % 6);
+
+        p = oldstyle ? f->end + lead : f->start - lead;
+    } else {
+        p = (long) (rand() % plasmid_len);
+    }
+    while (p < 0) {
+        p += plasmid_len;
+    }
+    col_pos[j] = p % plasmid_len;
+}
+
 static void maybe_queue_motif(int j) {
     int tries, m, c, k, n, maxlen, inflight = 0;
 
+    if (plasmid_on) {
+        plasmid_seed_column(j);
+        return;
+    }
     if (!motifs_on || !dna_mode || motif_rate <= 0) {
         return;
     }
@@ -433,6 +502,10 @@ void usage(void) {
     printf(" -m: lambda mode\n");
     printf(" -k: Characters change while scrolling. (Works without -o opt.)\n");
     printf(" -t [tty]: Set tty to use\n");
+    printf(" -g [file]: Rain this FASTA or GenBank sequence instead of the\n");
+    printf("            built-in parts. Its annotated features are what gets\n");
+    printf("            highlighted and named, plus any built-in motif found\n");
+    printf("            in it. -i then lists what was found.\n");
     printf(" -T [theme]: Colour theme: matrix (default), mono, paper, amber,\n");
     printf("             cyberpunk, barbie, christmas, hanukkah, neon, ice,\n");
     printf("             or random. -T list describes them.\n");
@@ -443,6 +516,34 @@ void version(void) {
         VERSION, __TIME__, __DATE__);
     printf(" Fork of cmatrix by Chris Allegretta / Abishek V Ashok\n");
     printf("Web: https://github.com/abishekvashok/cmatrix\n");
+}
+
+/* -i, with a sequence loaded: what was found in it */
+void list_features(void) {
+    int k, annotated = 0;
+
+    for (k = 0; k < plasmid_feat_n; k++) {
+        if (plasmid_feat[k].annotated) {
+            annotated++;
+        }
+    }
+    printf(" %s: %ld bp, %d features (%d from the file, %d matched against"
+           " the built-in table)\n",
+           plasmid_name[0] ? plasmid_name : "(unnamed)", plasmid_len,
+           plasmid_feat_n, annotated, plasmid_feat_n - annotated);
+    if (plasmid_joined > 0) {
+        printf(" %d joined or complement locations were flattened to their"
+               " first..last span.\n", plasmid_joined);
+    }
+    printf("\n %-38s %9s %7s  %s\n", "FEATURE", "AT", "LENGTH", "FROM");
+    for (k = 0; k < plasmid_feat_n; k++) {
+        const dna_feature *f = &plasmid_feat[k];
+
+        printf(" \033[1;38;5;%dm%-38s\033[0m %9ld %7ld  %s\n",
+               dna_palette[f->cls].fg256, f->name, f->start + 1,
+               f->end - f->start + 1,
+               f->annotated ? "the file" : "motif table");
+    }
 }
 
 /* -T list: print the themes */
@@ -601,6 +702,11 @@ void var_init() {
     }
     sym_col = nmalloc(COLS * sizeof(int));
 
+    if (col_pos != NULL) {
+        free(col_pos);
+    }
+    col_pos = nmalloc(COLS * sizeof(long));
+
     if (hl != NULL) {
         free(hl);
     }
@@ -636,6 +742,7 @@ void var_init() {
         mq_id[j] = -1;
         mq_pos[j] = 0;
         sym_col[j] = 0;
+        col_pos[j] = plasmid_len > 0 ? (long) (rand() % plasmid_len) : 0;
     }
 
     for (j = 0; j <= COLS - 1; j += 2) {
@@ -754,7 +861,7 @@ int main(int argc, char *argv[]) {
 
     /* Many thanks to morph- (morph@jmss.com) for this getopt patch */
     opterr = 0;
-    while ((optchr = getopt(argc, argv, "abBcfhlLnroPsmxkVNXiM:u:d:D:C:t:T:")) != EOF) {
+    while ((optchr = getopt(argc, argv, "abBcfhlLnroPsmxkVNXiM:u:d:D:C:t:T:g:")) != EOF) {
         switch (optchr) {
         case 'N':
             dna_mode = 0;
@@ -763,6 +870,18 @@ int main(int argc, char *argv[]) {
         case 'X':
             labels_on = 0;
             break;
+        case 'g': {
+            char err[256] = "";
+
+            if (!plasmid_load(optarg, 1, err, sizeof(err))) {
+                fprintf(stderr, " %s\n", err);
+                exit(1);
+            }
+            plasmid_on = 1;
+            motifs_on = 1;
+            dna_mode = 1;
+            break;
+        }
         case 'T': {
             int t, found = -1;
 
@@ -801,7 +920,11 @@ int main(int argc, char *argv[]) {
             }
             break;
         case 'i':
-            list_motifs();
+            if (plasmid_on) {
+                list_features();
+            } else {
+                list_motifs();
+            }
             exit(0);
         case 's':
             screensaver = 1;
@@ -1320,7 +1443,7 @@ if (console) {
                         }
                         last = matrix[i][j].mpos;
                         vis = last - first + 1;
-                        need = (motif_len[m] < 3) ? motif_len[m] : 3;
+                        need = (mt_len(m) < 3) ? mt_len(m) : 3;
 
                         /* A label is horizontal text in a vertical
                            picture, so it has to earn its place: a short
@@ -1329,7 +1452,7 @@ if (console) {
                            visible. Colour is cheaper and starts at
                            three bases, so a run entering the screen
                            lights up before it is named. */
-                        label_need = (motif_len[m] <= 8) ? motif_len[m] : 6;
+                        label_need = (mt_len(m) <= 8) ? mt_len(m) : 6;
                         if (label_need < need) {
                             label_need = need;
                         }
@@ -1339,14 +1462,16 @@ if (console) {
                             for (k = st; k <= i; k++) {
                                 hl[k] = m;
                             }
-                            if (vis >= label_need && callout_n < COLS) {
+                            if (vis >= label_need && callout_n < COLS
+                                && !(plasmid_on && motif_max > 0
+                                     && callout_n >= motif_max)) {
                                 callouts[callout_n].m = m;
                                 callouts[callout_n].srow = st - y;
                                 callouts[callout_n].erow = i - y;
                                 callouts[callout_n].col = j;
                                 callouts[callout_n].clip_top = (first > 0);
                                 callouts[callout_n].clip_bot =
-                                    (last < motif_len[m] - 1);
+                                    (last < mt_len(m) - 1);
                                 callout_n++;
                             }
                         }
@@ -1361,7 +1486,7 @@ if (console) {
                 if (motifs_on && hl[i] >= 0) {
                     /* Highlighted motif base: palette colour, bold, and
                        it outranks the white leading character. */
-                    int pr = hl_pair[dna_motifs[hl[i]].cls];
+                    int pr = hl_pair[mt_cls(hl[i])];
                     wchar_t char_array[2];
                     attron(COLOR_PAIR(pr));
                     attron(A_BOLD);
@@ -1496,10 +1621,10 @@ if (console) {
             int c;
             for (c = 0; c < callout_n; c++) {
                 dna_callout *co = &callouts[c];
-                const char *name = dna_motifs[co->m].name;
+                const char *name = mt_name(co->m);
                 const char *pre = co->clip_top ? "…" : "";
                 const char *post = co->clip_bot ? "…" : "";
-                int pr = hl_pair[dna_motifs[co->m].cls];
+                int pr = hl_pair[mt_cls(co->m)];
                 int nlen = (int) strlen(name) + co->clip_top + co->clip_bot;
                 int mid = (co->srow + co->erow) / 2;
                 int right, bcol, tcol, lo, hi, r, placed = 0;

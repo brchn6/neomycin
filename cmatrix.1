@@ -90,8 +90,17 @@ Most motifs allowed on screen at once (default 3); 0 removes the limit
 .I -X
 Highlight motifs but draw no callout labels
 .TP
+.I -g file
+Rain the sequence in
+.I file
+instead of the built-in parts, 5' to 3', wrapping round it. FASTA or GenBank.
+The features annotated in the file are what gets highlighted and named, plus
+any built-in motif that also occurs in the sequence.
+.TP
 .I -i
-Print the motif table, with colours and sequences, and exit
+Print the motif table, with colours and sequences, and exit. With
+.I -g
+it lists what was found in the file instead.
 .SS KEYSTROKES
 The following keystrokes are available during execution (unavailable in
 \-s mode)

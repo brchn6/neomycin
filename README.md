@@ -127,7 +127,8 @@ DNA Matrix → Options…**, or `saver/dnamatrix-config theme barbie`.
 | `-P` | In-place rain (cmatrix's own default): characters never move |
 | `-N` | Plain cmatrix: random glyphs, no DNA, no motifs |
 | `-T name` | Colour theme, or `random`; `-T list` describes them |
-| `-i` | Print the motif table with colours and exit |
+| `-g file` | Rain a sequence of your own: FASTA or GenBank |
+| `-i` | Print the motif table with colours and exit (with `-g`, the file's features) |
 
 Live keys: `+`/`-` step the motif percentage, `]`/`[` move the on-screen cap, `t` cycles
 themes, `0`–`9` set the speed, `p` pauses so you can read a label. All upstream flags and keys still apply
@@ -138,6 +139,33 @@ they turn the DNA layer off.
 **dnamatrix scrolls by default** (upstream's `-o`), because that is the only mode where a
 sequence and its whiskers actually travel down the screen. `-P` restores cmatrix's
 in-place rain, where nothing moves and a motif sits still until the tail eats it.
+
+## Rain your own plasmid
+
+```bash
+./build/dnamatrix -g pSB1C3.gb
+```
+
+The rain becomes that sequence, falling 5' to 3', wrapping round the plasmid
+for as long as you watch. What lights up and gets named is the file's own
+annotations -- `/label`, `/gene`, `/product`, then `/note` -- so a map you
+annotated in Geneious or SnapGene rains down with your own feature names on
+it. Anything from the built-in table that also turns up in the sequence is
+highlighted too, marked `motif table` rather than `the file`.
+
+```bash
+./build/dnamatrix -g pSB1C3.gb -i     # what it found, where, and from where
+```
+
+GenBank or FASTA, plain or `.fa`/`.gb`/`.gbk`. A FASTA has no annotations, so
+only the built-in parts light up. `join(...)` and `complement(...)` spans are
+flattened to their first..last extent, which is counted and reported by `-i`;
+features under 4 bp are dropped, because one base is not enough to name
+anything from. `-d` still sets how often a strand starts just before a
+feature rather than anywhere, and `-D` still caps how many names are on
+screen at once.
+
+The sequence is read once at startup and never written anywhere.
 
 ## ⚠ About the sequences
 

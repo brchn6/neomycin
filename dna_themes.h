@@ -48,7 +48,7 @@ typedef struct {
        Kept inside the BMP on purpose: emoji are double width and would
        tear the grid in half. */
     int n_symbols;
-    unsigned int symbols[32];
+    unsigned int symbols[48];
     int symbol_rate;         /* per thousand cells, sprinkled         */
     int symbol_strand_rate;  /* percent of strands made entirely of   */
                              /* them, where no motif is falling       */
@@ -134,7 +134,7 @@ static const dna_theme dna_themes[] = {
         3, { 0x2744, 0x2605, 0x273B }, 18, 7
     },
     {
-        "hanukkah", "blue and white strands, candle gold, dreidel letters",
+        "hanukkah", "blue and white, candle gold, Hebrew letters and stars",
         16, T_BLACK,
         33, T_BLUE,
         231, T_WHITE,
@@ -142,7 +142,14 @@ static const dna_theme dna_themes[] = {
         5,
         {  39, 231, 220,  75, 153 },
         { T_BLUE, T_WHITE, T_YELLOW, T_CYAN, T_WHITE },
-        29, { 0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7, 0x05D8, 0x05D9, 0x05DB, 0x05DC, 0x05DE, 0x05E0, 0x05E1, 0x05E2, 0x05E4, 0x05E6, 0x05E7, 0x05E8, 0x05E9, 0x05EA, 0x05E0, 0x05D2, 0x05D4, 0x05E9, 0x2721, 0x2721, 0x2721 }, 12, 22
+        42, {
+          0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7,
+          0x05D8, 0x05D9, 0x05DB, 0x05DC, 0x05DE, 0x05E0, 0x05E1, 0x05E2,
+          0x05E4, 0x05E6, 0x05E7, 0x05E8, 0x05E9, 0x05EA, 0x05DA, 0x05DD,
+          0x05DF, 0x05E3, 0x05E5, 0x2135, 0x2136, 0x2137, 0x2138, 0x05E0,
+          0x05D2, 0x05D4, 0x05E9, 0x2721, 0x2721, 0x2721, 0x2721, 0x2736,
+          0x2736, 0x26B9
+        }, 16, 30
     },
     {
         "neon", "white rain, acid green heads, neon accents",

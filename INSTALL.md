@@ -110,11 +110,15 @@ saver/dnamatrix-config show      # what is set, in both places
 saver/dnamatrix-config reset     # back to the defaults
 ```
 
-A plain `defaults write com.sedbon.dnamatrix.saver ...` is **not** enough on
-current macOS: screen savers run inside the sandboxed `legacyScreenSaver`
-process, which reads its preferences from a container, not from
-`~/Library/Preferences`. The file gets written and the saver never sees it.
-`dnamatrix-config` writes both.
+A plain `defaults write com.sedbon.dnamatrix.saver ...` does **nothing** on
+current macOS, wherever you point it. Screen savers run sandboxed, and
+cfprefsd keeps serving the container's cached copy of the domain: writing
+`~/Library/Preferences`, the container's own preferences, or even the
+container's ByHost file — with cfprefsd killed in between — still leaves the
+saver reading the value it had before. `dnamatrix-config` sidesteps
+preferences altogether and writes a plist inside the saver's container,
+which the sandbox can read. Using the Options sheet clears it again, so
+whichever you touched last is the one in effect.
 
 | Key | Default | Range | What it does |
 |---|---|---|---|

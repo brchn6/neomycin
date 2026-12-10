@@ -29,6 +29,32 @@ final class DNAMatrixView: ScreenSaverView {
     /// the configure sheet and a value written with `defaults write` both
     /// land somewhere this can find. UserDefaults(suiteName:) only ever saw
     /// the unsandboxed one, which is why nothing took effect.
+    /// A plist the command-line helper writes. It exists because macOS
+    /// preferences are a dead end from outside: the saver runs sandboxed,
+    /// cfprefsd caches the container's domain, and a value written from a
+    /// terminal is simply never seen, whichever file it lands in. The
+    /// container's own directory is writable from outside and readable from
+    /// inside, so the helper drops a plist here and the saver reads it
+    /// directly. The Options sheet deletes it when it applies, so whichever
+    /// of the two you used last is the one that wins.
+    private static func overrideFile() -> [String: Any]? {
+        let url = FileManager.default.temporaryDirectory
+            .deletingLastPathComponent()           // .../Data/tmp -> .../Data
+            .appendingPathComponent("dnamatrix-settings.plist")
+        guard let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: data, format: nil) as? [String: Any]
+        else { return nil }
+        return plist
+    }
+
+    /// A setting, from the override file if the helper wrote one, else from
+    /// the defaults the Options sheet writes.
+    private static func setting(_ key: String) -> Any? {
+        if let v = overrideFile()?[key] { return v }
+        return defaults()?.object(forKey: key)
+    }
+
     private static func defaults() -> UserDefaults? {
         if let d = ScreenSaverDefaults(forModuleWithName: defaultsDomain) {
             return d
@@ -50,18 +76,28 @@ final class DNAMatrixView: ScreenSaverView {
 
     /// Speed and text size, read from the same defaults domain as the rest.
     private func applyTiming() {
-        let d = DNAMatrixView.defaults()
         var fps = 14
-        if let v = d?.object(forKey: "framesPerSecond") as? Int {
+        if let v = DNAMatrixView.setting("framesPerSecond") as? Int {
             fps = min(30, max(2, v))
         }
         animationTimeInterval = 1.0 / Double(fps)
 
         var rows = 60
-        if let v = d?.object(forKey: "rows") as? Int {
+        if let v = DNAMatrixView.setting("rows") as? Int {
             rows = min(140, max(16, v))
         }
         rowsTarget = CGFloat(rows)
+
+        // Left behind on purpose: a sandboxed screen saver is otherwise
+        // impossible to see into, and this is how the settings path was
+        // finally pinned down.
+        let note = "fps=\(fps) rows=\(rows) "
+            + "theme=\(DNAMatrixView.setting("theme") as? String ?? "(unset)") "
+            + "source=\((DNAMatrixView.overrideFile() != nil) ? "override file" : "defaults") "
+            + "at \(Date())\n"
+        try? note.write(to: FileManager.default.temporaryDirectory
+                            .appendingPathComponent("dnamatrix-settings.txt"),
+                        atomically: true, encoding: .utf8)
     }
 
     /// Settings come from a defaults domain so they can be changed without a
@@ -69,21 +105,21 @@ final class DNAMatrixView: ScreenSaverView {
     ///   defaults write com.sedbon.dnamatrix.saver motifPercent -int 60
     private func loadSettings() -> EngineSettings {
         var s = EngineSettings()
-        let d = DNAMatrixView.defaults()
-        if let v = d?.object(forKey: "motifPercent") as? Int {
+        if let v = DNAMatrixView.setting("motifPercent") as? Int {
             s.motifPercent = min(100, max(0, v))
         }
-        if let v = d?.object(forKey: "motifMax") as? Int {
+        if let v = DNAMatrixView.setting("motifMax") as? Int {
             s.motifMax = max(0, v)
         }
-        if let v = d?.object(forKey: "labels") as? Bool {
+        if let v = DNAMatrixView.setting("labels") as? Bool {
             s.labels = v
         }
-        if let v = d?.object(forKey: "variableColumnSpeed") as? Bool {
+        if let v = DNAMatrixView.setting("variableColumnSpeed") as? Bool {
             s.asynchronous = v
         }
         // theme: a name from dnaThemes, or "random" for one per start.
-        if let name = d?.string(forKey: "theme"), let t = dnaTheme(named: name) {
+        if let name = DNAMatrixView.setting("theme") as? String,
+           let t = dnaTheme(named: name) {
             s.theme = t
         }
         return s

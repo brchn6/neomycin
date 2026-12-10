@@ -198,6 +198,13 @@ final class ConfigureSheetController: NSObject {
         d.set(labels.state == .on, forKey: "labels")
         d.set(async.state == .on, forKey: "variableColumnSpeed")
         d.synchronize()
+
+        // Whichever of the sheet and the command-line helper you used last
+        // is the one that counts, so applying here drops the helper's file.
+        let override = FileManager.default.temporaryDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent("dnamatrix-settings.plist")
+        try? FileManager.default.removeItem(at: override)
     }
 
     private func close() {

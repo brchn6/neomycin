@@ -1,6 +1,6 @@
 # neomycin
 
-> *"He's the One… resistance marker."*
+> *"Neo, were you looking at the woman in th red dress ?"*
 
 `cmatrix`, but the rain is DNA. When a known synthetic-biology part lands complete and in
 order in a falling strand, it lights up in its class colour and grows a whiskered callout

@@ -858,6 +858,14 @@ int main(int argc, char *argv[]) {
         theme_i = rand() % DNA_THEME_N;
     }
     setlocale(LC_ALL, "");
+#ifdef _WIN32
+    /* The Hebrew, the snowflakes and the Stars of David are written with
+       addwstr, which gets translated to the console's code page on the way
+       out. The default is not UTF-8, so without this they arrive as mush.
+       Untested on real Windows: CI can build and parse there, but it has no
+       console to watch the rain in. */
+    SetConsoleOutputCP(CP_UTF8);
+#endif
 
     /* Many thanks to morph- (morph@jmss.com) for this getopt patch */
     opterr = 0;

@@ -25,8 +25,12 @@ Ships as two things:
   [cmatrix](https://github.com/abishekvashok/cmatrix). Everything upstream does still
   works, including plain cmatrix mode with `-N`.
 - **DNA Matrix.saver** — a native macOS screen saver with its own renderer, because a
-  `.saver` bundle cannot host a terminal. On Linux the terminal program plugs into
-  xscreensaver instead. See [SCREENSAVER.md](SCREENSAVER.md).
+  `.saver` bundle cannot host a terminal. On Linux the terminal program is driven by
+  [`linux/dnamatrix-xscreensaver`](linux/dnamatrix-xscreensaver) (X11) or
+  [`linux/dnamatrix-wayland`](linux/dnamatrix-wayland) (swayidle) instead, which run it
+  inside a terminal in the screensaver's window. There is no Windows screen saver yet;
+  the terminal program should build there with PDCurses but is untested.
+  See [SCREENSAVER.md](SCREENSAVER.md).
 
 Both read the same motif table: `saver/Sources/Motifs.swift` is generated from
 [`dna_motifs.h`](dna_motifs.h) at every build, so the sequences cannot drift apart.
@@ -74,16 +78,18 @@ motif-class accents. Press `t` while it runs to cycle through them.
 
 | Theme | Looks like |
 |---|---|
-| `matrix` | green rain, a colour per motif class (default) |
+| `matrix` | green rain, one colour per motif class (default) |
 | `mono` | white on black, accents in greys |
 | `paper` | black on white, like a printed gel |
 | `amber` | amber monochrome, 1970s terminal |
 | `cyberpunk` | cyan rain, magenta heads, neon accents |
-| `barbie` | hot pink on pale pink |
-| `christmas` | red and green strands, gold heads |
-| `hanukkah` | blue and white strands, candle gold |
-| `neon` | ultraviolet purples and acid green |
-| `ice` | pale blues on deep navy |
+| `barbie` | hot pink on pale pink, hearts |
+| `christmas` | red and green strands, gold heads, snowflakes |
+| `hanukkah` | blue and white, candle gold, Hebrew letters and stars |
+| `neon` | white rain, acid green heads, neon accents |
+| `ice` | pale blues on deep navy, the odd snowflake |
+
+![the ten themes](docs/themes.png)
 
 Themes with two strand colours (`christmas`, `hanukkah`) alternate them
 between neighbouring strands. Some themes also rain characters of their
@@ -96,6 +102,33 @@ neighbouring classes never do.
 
 The screen saver takes the same themes — **System Settings → Screen Saver →
 DNA Matrix → Options…**, or `saver/dnamatrix-config theme barbie`.
+
+## Settings for the screen saver
+
+**Options…** in System Settings has the lot: theme, speed, text size, how
+often a strand carries a known sequence, how many names on screen at once,
+whether to name them at all, whether strands fall at different speeds, and a
+file picker for raining a sequence of your own.
+
+The same from a terminal, which is handy for trying themes quickly:
+
+```bash
+cd saver
+./dnamatrix-config theme christmas
+./dnamatrix-config framesPerSecond 8     # 2-30, lower is slower
+./dnamatrix-config rows 40               # 16-140, fewer means bigger text
+./dnamatrix-config motifPercent 60
+./dnamatrix-config motifMax 0            # 0 = no limit
+./dnamatrix-config labels false
+./dnamatrix-config plasmid ~/maps/x.gb   # or: plasmid off
+./dnamatrix-config show                  # what is in effect
+./dnamatrix-config reset                 # back to the Options sheet's values
+```
+
+Changes apply next time the saver starts. Whichever of the two you used last
+is the one in effect — the Options sheet clears the command line's settings
+when you press Done. A plain `defaults write` does **not** work, whatever
+domain you aim it at; [INSTALL.md](INSTALL.md) explains why.
 
 ## What it does
 

@@ -37,7 +37,7 @@ final class DNAMatrixView: ScreenSaverView {
     /// inside, so the helper drops a plist here and the saver reads it
     /// directly. The Options sheet deletes it when it applies, so whichever
     /// of the two you used last is the one that wins.
-    private static func overrideFile() -> [String: Any]? {
+    static func overrideFile() -> [String: Any]? {
         let url = FileManager.default.temporaryDirectory
             .deletingLastPathComponent()           // .../Data/tmp -> .../Data
             .appendingPathComponent("dnamatrix-settings.plist")
@@ -49,8 +49,9 @@ final class DNAMatrixView: ScreenSaverView {
     }
 
     /// A setting, from the override file if the helper wrote one, else from
-    /// the defaults the Options sheet writes.
-    private static func setting(_ key: String) -> Any? {
+    /// the defaults the Options sheet writes. The sheet reads through this
+    /// too, so what it shows is what is actually raining.
+    static func setting(_ key: String) -> Any? {
         if let v = overrideFile()?[key] { return v }
         return defaults()?.object(forKey: key)
     }

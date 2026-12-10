@@ -172,21 +172,24 @@ final class ConfigureSheetController: NSObject {
     // MARK: - values
 
     private func load() {
-        let d = defaults()
-        let themeName = d?.string(forKey: "theme") ?? "matrix"
+        // Read the way the saver reads, or the sheet would show a theme the
+        // command-line helper has already overridden.
+        func current(_ key: String) -> Any? { DNAMatrixView.setting(key) }
+
+        let themeName = current("theme") as? String ?? "matrix"
         let idx = themePopUp.itemArray.firstIndex {
             ($0.representedObject as? String)?.caseInsensitiveCompare(themeName)
                 == .orderedSame
         }
         themePopUp.selectItem(at: idx ?? 0)
 
-        speed.integerValue = clamp(d?.object(forKey: "framesPerSecond") as? Int ?? 14, 2, 30)
-        size.integerValue = clamp(d?.object(forKey: "rows") as? Int ?? 60, 16, 140)
-        percent.integerValue = clamp(d?.object(forKey: "motifPercent") as? Int ?? 35, 0, 100)
-        cap.integerValue = clamp(d?.object(forKey: "motifMax") as? Int ?? 3, 0, 10)
-        labels.state = (d?.object(forKey: "labels") as? Bool ?? true) ? .on : .off
+        speed.integerValue = clamp(current("framesPerSecond") as? Int ?? 14, 2, 30)
+        size.integerValue = clamp(current("rows") as? Int ?? 60, 16, 140)
+        percent.integerValue = clamp(current("motifPercent") as? Int ?? 35, 0, 100)
+        cap.integerValue = clamp(current("motifMax") as? Int ?? 3, 0, 10)
+        labels.state = (current("labels") as? Bool ?? true) ? .on : .off
         refreshSequenceLabel()
-        async.state = (d?.object(forKey: "variableColumnSpeed") as? Bool ?? true) ? .on : .off
+        async.state = (current("variableColumnSpeed") as? Bool ?? true) ? .on : .off
         refresh()
     }
 

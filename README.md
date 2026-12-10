@@ -1,6 +1,6 @@
 # neomycin
 
-> *"Were you listening to me neo or were you looking at the woman in the red dress"*
+> *"Were you listening to me, Neo, or were you looking at the woman in the red dress?"*
 
 `cmatrix`, but the rain is DNA. When a known synthetic-biology part lands complete and in
 order in a falling strand, it lights up in its class colour and grows a whiskered callout

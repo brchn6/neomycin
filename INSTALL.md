@@ -95,18 +95,26 @@ Move the mouse to stop it. You can also assign a hot corner under
 
 ### Changing the saver's settings
 
-The saver has no settings sheet; it reads a defaults domain, so settings can
-be changed without rebuilding. Changes take effect the next time it starts.
+**System Settings → Screen Saver → DNA Matrix → Options…** — theme, speed,
+text size, how often a sequence falls, how many at once, and whether they are
+named. That is the reliable way, because the sheet runs inside the saver and
+writes where the saver will read.
+
+From the command line, use the helper rather than `defaults` directly:
 
 ```bash
-defaults write com.sedbon.dnamatrix.saver theme -string cyberpunk
-defaults write com.sedbon.dnamatrix.saver framesPerSecond -int 8
-defaults write com.sedbon.dnamatrix.saver rows -int 40
-defaults write com.sedbon.dnamatrix.saver motifPercent -int 60
-defaults write com.sedbon.dnamatrix.saver motifMax -int 2
-defaults write com.sedbon.dnamatrix.saver labels -bool true
-defaults write com.sedbon.dnamatrix.saver variableColumnSpeed -bool true
+saver/dnamatrix-config theme hanukkah
+saver/dnamatrix-config framesPerSecond 8
+saver/dnamatrix-config rows 40
+saver/dnamatrix-config show      # what is set, in both places
+saver/dnamatrix-config reset     # back to the defaults
 ```
+
+A plain `defaults write com.sedbon.dnamatrix.saver ...` is **not** enough on
+current macOS: screen savers run inside the sandboxed `legacyScreenSaver`
+process, which reads its preferences from a container, not from
+`~/Library/Preferences`. The file gets written and the saver never sees it.
+`dnamatrix-config` writes both.
 
 | Key | Default | Range | What it does |
 |---|---|---|---|

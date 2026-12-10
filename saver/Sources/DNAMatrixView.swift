@@ -22,6 +22,20 @@ final class DNAMatrixView: ScreenSaverView {
 
     private static let defaultsDomain = "com.sedbon.dnamatrix.saver"
 
+    /// macOS runs screen savers inside the sandboxed legacyScreenSaver
+    /// process, where ~/Library/Preferences is not the file that gets read:
+    /// the container has its own. ScreenSaverDefaults resolves to whichever
+    /// one this process is actually allowed to see, so a value written from
+    /// the configure sheet and a value written with `defaults write` both
+    /// land somewhere this can find. UserDefaults(suiteName:) only ever saw
+    /// the unsandboxed one, which is why nothing took effect.
+    private static func defaults() -> UserDefaults? {
+        if let d = ScreenSaverDefaults(forModuleWithName: defaultsDomain) {
+            return d
+        }
+        return UserDefaults(suiteName: defaultsDomain)
+    }
+
     override init?(frame: NSRect, isPreview: Bool) {
         super.init(frame: frame, isPreview: isPreview)
         applyTiming()
@@ -36,7 +50,7 @@ final class DNAMatrixView: ScreenSaverView {
 
     /// Speed and text size, read from the same defaults domain as the rest.
     private func applyTiming() {
-        let d = UserDefaults(suiteName: DNAMatrixView.defaultsDomain)
+        let d = DNAMatrixView.defaults()
         var fps = 14
         if let v = d?.object(forKey: "framesPerSecond") as? Int {
             fps = min(30, max(2, v))
@@ -55,7 +69,7 @@ final class DNAMatrixView: ScreenSaverView {
     ///   defaults write com.sedbon.dnamatrix.saver motifPercent -int 60
     private func loadSettings() -> EngineSettings {
         var s = EngineSettings()
-        let d = UserDefaults(suiteName: DNAMatrixView.defaultsDomain)
+        let d = DNAMatrixView.defaults()
         if let v = d?.object(forKey: "motifPercent") as? Int {
             s.motifPercent = min(100, max(0, v))
         }
@@ -99,7 +113,11 @@ final class DNAMatrixView: ScreenSaverView {
     }
 
     override func startAnimation() {
+        // System Settings does not tell a saver that its settings changed,
+        // so pick them up every time animation (re)starts.
+        applyTiming()
         rebuildIfNeeded()
+        engine?.settings = loadSettings()
         super.startAnimation()
     }
 
@@ -122,6 +140,16 @@ final class DNAMatrixView: ScreenSaverView {
                       background: engine.settings.theme.background)
     }
 
-    override var hasConfigureSheet: Bool { false }
-    override var configureSheet: NSWindow? { nil }
+    private var sheet: ConfigureSheetController?
+
+    override var hasConfigureSheet: Bool { true }
+
+    override var configureSheet: NSWindow? {
+        // Rebuilt each time so the controls show what is currently set,
+        // and kept alive by the property: the sheet is torn down with us.
+        let c = ConfigureSheetController(domain: DNAMatrixView.defaultsDomain)
+        sheet = c
+        return c.window
+    }
+
 }

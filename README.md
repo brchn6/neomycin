@@ -94,8 +94,8 @@ reads as the sequence the label claims. A theme with fewer accents than there ar
 motif classes reuses them in order, so two classes can share a colour, but
 neighbouring classes never do.
 
-The screen saver takes the same themes:
-`defaults write com.sedbon.dnamatrix.saver theme -string barbie`.
+The screen saver takes the same themes — **System Settings → Screen Saver →
+DNA Matrix → Options…**, or `saver/dnamatrix-config theme barbie`.
 
 ## What it does
 

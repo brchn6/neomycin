@@ -42,8 +42,8 @@ Settings live in a defaults domain, so you can change them without rebuilding
 | `variableColumnSpeed` | true | `false` makes every column fall at the same rate |
 
 ```bash
-defaults write com.sedbon.dnamatrix.saver theme -string cyberpunk   # colours
-defaults write com.sedbon.dnamatrix.saver framesPerSecond -int 8    # slower
+saver/dnamatrix-config theme cyberpunk      # colours
+saver/dnamatrix-config framesPerSecond 8    # slower
 defaults write com.sedbon.dnamatrix.saver rows            -int 40   # bigger text
 defaults write com.sedbon.dnamatrix.saver motifPercent    -int 60
 defaults write com.sedbon.dnamatrix.saver motifMax        -int 5

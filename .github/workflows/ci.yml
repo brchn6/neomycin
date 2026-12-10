@@ -63,9 +63,10 @@ jobs:
           install: >-
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-ncurses
             mingw-w64-ucrt-x86_64-python
       - name: Build
-        run: cmake -S . -B build -G "MinGW Makefiles" && cmake --build build
+        run: cmake -S . -B build -G Ninja && cmake --build build
       - name: Smoke test
         run: python tools/smoke.py ./build/dnamatrix.exe examples/pBR322.gb

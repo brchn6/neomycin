@@ -122,6 +122,14 @@ target_link_libraries(dnamatrix ${CURSES_LIBRARIES})
 install(TARGETS dnamatrix DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES cmatrix.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
 
+# The X11 (xscreensaver) and Wayland (swayidle) screen saver wrappers.
+if     (UNIX AND NOT APPLE)
+	install(PROGRAMS
+		"${CMAKE_SOURCE_DIR}/linux/dnamatrix-xscreensaver"
+		"${CMAKE_SOURCE_DIR}/linux/dnamatrix-wayland"
+		DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif  ()
+
 if     (UNIX)
 	foreach    (CONSOLE_FONTS_DIR ${CONSOLE_FONTS_DIRS})
 		if     (IS_DIRECTORY "${CMAKE_INSTALL_PREFIX}/${CONSOLE_FONTS_DIR}")

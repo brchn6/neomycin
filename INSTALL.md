@@ -56,7 +56,7 @@ git clone https://github.com/michaelsedbon/neomycin.git
 cd neomycin
 cmake -S . -B build && cmake --build build
 ./build/dnamatrix
-sudo cmake --install build          # optional: /usr/local/bin/dnamatrix
+sudo cmake --install build          # optional: dnamatrix and both screen saver wrappers in /usr/local/bin
 ```
 
 ---
